@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import SemaforoDisponibilidadBadge from '@/components/consultas/SemaforoDisponibilidadBadge.vue'
+import { useAuthStore } from '@/stores/auth.store'
 
 const props = defineProps({
   availability: {
@@ -18,6 +19,9 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close', 'view-kardex'])
+
+const auth = useAuthStore()
+const canViewKardex = computed(() => ['admin', 'almacen'].includes(auth.user?.role))
 
 const product = computed(() => props.availability?.product || null)
 const branches = computed(() => props.availability?.branches || [])
@@ -76,7 +80,10 @@ const formattedSpecs = computed(() => {
           <p class="product-meta">
             <span v-if="product.brand"><strong>Fabricante:</strong> {{ product.brand }}</span>
             <span v-if="product.model"> · <strong>Modelo:</strong> {{ product.model }}</span>
-            <span> · <strong>Stock Mínimo por Sede:</strong> {{ product.min_stock }} {{ product.unit }}</span>
+            <span>
+              · <strong>Stock Mínimo por Sede:</strong> {{ product.min_stock }}
+              {{ product.unit }}</span
+            >
           </p>
         </div>
 
@@ -94,6 +101,7 @@ const formattedSpecs = computed(() => {
 
           <div class="header-actions">
             <button
+              v-if="canViewKardex"
               type="button"
               class="btn-link"
               @click="emit('view-kardex', product.id)"
@@ -147,7 +155,9 @@ const formattedSpecs = computed(() => {
           </div>
 
           <div class="locations-section">
-            <h5 class="locations-title">Ubicación Física en Estantería (Estante / Nivel / Casillero)</h5>
+            <h5 class="locations-title">
+              Ubicación Física en Estantería (Estante / Nivel / Casillero)
+            </h5>
 
             <table v-if="branch.locations && branch.locations.length > 0" class="locations-table">
               <thead>

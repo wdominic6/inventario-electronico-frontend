@@ -15,11 +15,7 @@ onMounted(async () => {
 })
 
 async function refreshAllDashboardData() {
-  await Promise.all([
-    store.fetchDashboardSummary(),
-    store.fetchLowStockAlerts({ per_page: 5, page: 1 }),
-    store.fetchInventoryRotation({ per_page: 5, page: 1 }),
-  ])
+  await store.fetchDashboardWidgets()
 }
 
 function goToAvailability(productId) {
@@ -77,7 +73,7 @@ function goToKardex(payload) {
         </header>
 
         <TablaAlertasStock
-          :alerts="store.alerts.slice(0, 5)"
+          :alerts="store.dashboardAlerts"
           :loading="store.loadingAlerts"
           compact
           @inspect-availability="goToAvailability"
@@ -99,7 +95,7 @@ function goToKardex(payload) {
         </header>
 
         <TablaRotacionAbc
-          :items="store.rotationWithAbc.slice(0, 5)"
+          :items="store.dashboardRotationWithAbc"
           :loading="store.loadingRotation"
           @inspect-kardex="goToKardex"
           @inspect-availability="goToAvailability"

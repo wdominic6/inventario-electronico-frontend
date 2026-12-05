@@ -4,6 +4,12 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 const TOKEN_KEY = 'auth_token'
 
+let unauthorizedHandler = null
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler
+}
+
 export const tokenStorage = {
   get: () => localStorage.getItem(TOKEN_KEY),
   set: (token) => localStorage.setItem(TOKEN_KEY, token),
@@ -31,7 +37,15 @@ async function request(method, path, body) {
   const response = await fetch(`${BASE_URL}${path}`, options)
 
   const data = response.status === 204 ? null : await response.json().catch(() => null)
-  if (!response.ok) throw new ApiError(response.status, data)
+  if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('/auth/login')) {
+      tokenStorage.clear()
+      if (typeof unauthorizedHandler === 'function' && !path.startsWith('/auth/logout')) {
+        unauthorizedHandler()
+      }
+    }
+    throw new ApiError(response.status, data)
+  }
   return data
 }
 

@@ -1,9 +1,8 @@
-
 import { createRouter, createWebHistory } from 'vue-router'
 import almacenRoutes from './almacen.routes'
 import ventasReportesRoutes from './ventas-reportes.routes'
 import { useAuthStore } from '@/stores/auth.store'
-import { tokenStorage } from '@/services/api'
+import { setUnauthorizedHandler, tokenStorage } from '@/services/api'
 
 // Protección de las rutas de William según los roles autorizados.
 async function protegerRutaEquipo(to) {
@@ -23,37 +22,47 @@ async function protegerRutaEquipo(to) {
 
   const rolesPermitidos = to.meta.roles
 
-  if (
-    Array.isArray(rolesPermitidos) &&
-    !rolesPermitidos.includes(auth.user?.role)
-  ) {
+  if (Array.isArray(rolesPermitidos) && !rolesPermitidos.includes(auth.user?.role)) {
     return '/sin-acceso'
   }
 
   return true
 }
 
-// Localizar el layout principal que ya utiliza Carlos.
-const rutaPrincipal = almacenRoutes.find(
-  (ruta) => ruta.path === '/' && Array.isArray(ruta.children)
-)
-
-if (!rutaPrincipal) {
-  throw new Error('No se encontró la ruta del layout principal')
-}
-
-// Incorporar las rutas del equipo dentro del mismo layout,
-// sin modificar los componentes originales de William.
-rutaPrincipal.children.push(
-  ...ventasReportesRoutes.map((ruta) => ({
-    ...ruta,
-    beforeEnter: protegerRutaEquipo,
-  }))
-)
+// Clonar el arreglo de rutas para no mutar en caliente la definición importada.
+const routes = almacenRoutes.map((ruta) => {
+  if (ruta.path === '/' && Array.isArray(ruta.children)) {
+    return {
+      ...ruta,
+      children: [
+        ...ruta.children,
+        ...ventasReportesRoutes.map((subruta) => ({
+          ...subruta,
+          beforeEnter: protegerRutaEquipo,
+        })),
+      ],
+    }
+  }
+  return ruta
+})
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: almacenRoutes,
+  routes,
+})
+
+setUnauthorizedHandler(() => {
+  const auth = useAuthStore()
+  auth.clearSession()
+  if (router.currentRoute.value.path !== '/login') {
+    router.replace('/login')
+  }
+})
+
+router.afterEach((to) => {
+  document.title = to.meta?.title
+    ? `${to.meta.title} | Inventario Electrónico`
+    : 'Inventario Electrónico | Grupo 6'
 })
 
 export default router

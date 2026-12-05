@@ -215,14 +215,42 @@ export const useUsuariosStore = defineStore('usuarios', () => {
       return auditLogs.value
     } catch (err) {
       validationErrors.value = err?.data?.errors || {}
-      auditError.value = resolveErrorMessage(
-        err,
-        'No se pudo consultar la bitácora de auditoría.',
-      )
+      auditError.value = resolveErrorMessage(err, 'No se pudo consultar la bitácora de auditoría.')
       return []
     } finally {
       loadingAudit.value = false
     }
+  }
+
+  function resetState() {
+    users.value = []
+    usersMeta.value = DEFAULT_META(15)
+    filters.value = {
+      q: '',
+      role: '',
+      branch_id: '',
+      is_active: '',
+      page: 1,
+      per_page: 15,
+    }
+    branches.value = []
+    usersDirectory.value = []
+    auditLogs.value = []
+    auditMeta.value = DEFAULT_META(20)
+    auditFilters.value = {
+      user_id: '',
+      action: '',
+      date_from: '',
+      date_to: '',
+      page: 1,
+      per_page: 20,
+    }
+    loadingUsers.value = false
+    savingUser.value = false
+    togglingUserId.value = null
+    loadingAudit.value = false
+    clearFeedback()
+    lastUpdatedAt.value = null
   }
 
   return {
@@ -253,6 +281,7 @@ export const useUsuariosStore = defineStore('usuarios', () => {
     updateUser,
     toggleUserStatus,
     fetchAuditLogs,
+    resetState,
   }
 })
 

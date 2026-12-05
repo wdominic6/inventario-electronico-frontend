@@ -25,6 +25,7 @@ export const useReportesStore = defineStore('reportes', () => {
   const meta = ref(DEFAULT_META())
 
   const alerts = ref([])
+  const dashboardAlerts = ref([])
   const alertsMeta = ref(DEFAULT_META())
   const alertFilters = ref({
     branch_id: '',
@@ -34,6 +35,7 @@ export const useReportesStore = defineStore('reportes', () => {
   })
 
   const rotationItems = ref([])
+  const dashboardRotationRaw = ref([])
   const rotationMeta = ref(DEFAULT_META())
   const rotationFilters = ref({
     branch_id: '',
@@ -76,22 +78,9 @@ export const useReportesStore = defineStore('reportes', () => {
     () => alerts.value.filter((item) => item.severity === 'warning').length,
   )
 
-  /**
-   * Clasificación ABC sobre los ítems de rotación:
-   * - Clase A: hasta el 80% del volumen acumulado de unidades movilizadas (alta rotación)
-   * - Clase B: del 80% al 95% del volumen acumulado (rotación media)
-   * - Clase C: último 5% del volumen o baja frecuencia (rotación baja)
-   */
-  const rotationWithAbc = computed(() => {
-    const list = rotationItems.value
-    const totalQuantityMoved = list.reduce(
-      (sum, row) => sum + Number(row.quantity_moved || 0),
-      0,
-    )
-    const maxQuantity = list.reduce(
-      (max, row) => Math.max(max, Number(row.quantity_moved || 0)),
-      1,
-    )
+  function computeAbcRows(list, pageOffset = 0) {
+    const totalQuantityMoved = list.reduce((sum, row) => sum + Number(row.quantity_moved || 0), 0)
+    const maxQuantity = list.reduce((max, row) => Math.max(max, Number(row.quantity_moved || 0)), 1)
 
     let cumulative = 0
 
@@ -102,24 +91,43 @@ export const useReportesStore = defineStore('reportes', () => {
       cumulative += share
 
       let abcClass = 'C'
-      if (previousCumulative < 80) {
-        abcClass = 'A'
-      } else if (previousCumulative < 95) {
-        abcClass = 'B'
+      if (qty > 0 && totalQuantityMoved > 0) {
+        if (previousCumulative < 80) {
+          abcClass = 'A'
+        } else if (previousCumulative < 95) {
+          abcClass = 'B'
+        }
       }
 
       return {
         ...row,
-        rank: index + 1,
+        rank: pageOffset + index + 1,
         quantity_moved: qty,
         movement_count: Number(row.movement_count || 0),
         share_percent: Number(share.toFixed(1)),
         cumulative_percent: Number(Math.min(cumulative, 100).toFixed(1)),
-        bar_width_percent: Math.max(Math.round((qty / maxQuantity) * 100), 4),
+        bar_width_percent: qty > 0 ? Math.max(Math.round((qty / maxQuantity) * 100), 4) : 0,
         abc_class: abcClass,
       }
     })
+  }
+
+  /**
+   * Clasificación ABC sobre los ítems de rotación:
+   * - Clase A: hasta el 80% del volumen acumulado de unidades movilizadas (alta rotación)
+   * - Clase B: del 80% al 95% del volumen acumulado (rotación media)
+   * - Clase C: último 5% del volumen o sin movimiento (rotación baja)
+   */
+  const rotationWithAbc = computed(() => {
+    const offset =
+      (Math.max(1, Number(rotationMeta.value.current_page || 1)) - 1) *
+      Number(rotationMeta.value.per_page || 20)
+    return computeAbcRows(rotationItems.value, offset)
   })
+
+  const dashboardRotationWithAbc = computed(() =>
+    computeAbcRows(dashboardRotationRaw.value, 0).slice(0, 5),
+  )
 
   async function loadCatalogs(force = false) {
     if (!force && branches.value.length > 0 && productsCatalog.value.length > 0) {
@@ -259,9 +267,8 @@ export const useReportesStore = defineStore('reportes', () => {
         kardexProduct.value = productRes.data
       } else {
         kardexProduct.value =
-          productsCatalog.value.find(
-            (prod) => Number(prod.id) === Number(resolvedProductId),
-          ) || null
+          productsCatalog.value.find((prod) => Number(prod.id) === Number(resolvedProductId)) ||
+          null
       }
 
       items.value = kardexItems.value
@@ -276,17 +283,93 @@ export const useReportesStore = defineStore('reportes', () => {
     }
   }
 
+  async function fetchDashboardWidgets() {
+    loadingSummary.value = true
+    loadingAlerts.value = true
+    loadingRotation.value = true
+    error.value = null
+
+    try {
+      const [summaryRes, alertsRes, rotationRes] = await Promise.all([
+        reportesService.getDashboardSummary(),
+        reportesService.getLowStockAlerts({ per_page: 5, page: 1 }),
+        reportesService.getInventoryRotation({ per_page: 100, page: 1 }),
+      ])
+      summary.value = {
+        ...DEFAULT_SUMMARY(),
+        ...summaryRes?.data,
+      }
+      dashboardAlerts.value = Array.isArray(alertsRes?.data) ? alertsRes.data.slice(0, 5) : []
+      dashboardRotationRaw.value = Array.isArray(rotationRes?.data) ? rotationRes.data : []
+      lastUpdatedAt.value = new Date().toLocaleTimeString('es-PE')
+    } catch (err) {
+      error.value = err?.message || 'No se pudo sincronizar el resumen ejecutivo del dashboard.'
+    } finally {
+      loadingSummary.value = false
+      loadingAlerts.value = false
+      loadingRotation.value = false
+    }
+  }
+
+  function resetState() {
+    summary.value = DEFAULT_SUMMARY()
+    items.value = []
+    meta.value = DEFAULT_META()
+    alerts.value = []
+    dashboardAlerts.value = []
+    alertsMeta.value = DEFAULT_META()
+    alertFilters.value = {
+      branch_id: '',
+      severity: '',
+      page: 1,
+      per_page: 15,
+    }
+    rotationItems.value = []
+    dashboardRotationRaw.value = []
+    rotationMeta.value = DEFAULT_META()
+    rotationFilters.value = {
+      branch_id: '',
+      date_from: '',
+      date_to: '',
+      page: 1,
+      per_page: 20,
+    }
+    kardexItems.value = []
+    kardexMeta.value = DEFAULT_META()
+    kardexProduct.value = null
+    kardexFilters.value = {
+      product_id: '',
+      branch_id: '',
+      date_from: '',
+      date_to: '',
+      page: 1,
+      per_page: 20,
+    }
+    branches.value = []
+    productsCatalog.value = []
+    loading.value = false
+    loadingSummary.value = false
+    loadingAlerts.value = false
+    loadingRotation.value = false
+    loadingKardex.value = false
+    error.value = null
+    validationErrors.value = {}
+    lastUpdatedAt.value = null
+  }
+
   return {
     summary,
     items,
     meta,
     alerts,
+    dashboardAlerts,
     alertsMeta,
     alertFilters,
     rotationItems,
     rotationMeta,
     rotationFilters,
     rotationWithAbc,
+    dashboardRotationWithAbc,
     kardexItems,
     kardexMeta,
     kardexProduct,
@@ -305,9 +388,11 @@ export const useReportesStore = defineStore('reportes', () => {
     warningAlertsCount,
     loadCatalogs,
     fetchDashboardSummary,
+    fetchDashboardWidgets,
     fetchLowStockAlerts,
     fetchInventoryRotation,
     fetchProductKardex,
+    resetState,
   }
 })
 
