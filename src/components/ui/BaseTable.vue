@@ -8,7 +8,7 @@ const emit=defineEmits(['edit','remove'])
 </script>
 <template>
  <div class="table-scroll"><table><thead><tr><th v-for="col in columns" :key="col.key">{{ col.label }}</th><th v-if="props.actions">Acciones</th></tr></thead>
- <tbody><tr v-for="(row,index) in visible" :key="row.id ?? index"><td v-for="col in columns" :key="col.key">{{ row[col.key] ?? '—' }}</td><td v-if="props.actions"><button type="button" @click="emit('edit',row)">Editar</button><button type="button" class="danger" @click="emit('remove',row)">Eliminar</button></td></tr>
+ <tbody><tr v-for="(row,index) in visible" :key="row.id ?? index"><td v-for="col in columns" :key="col.key">{{ col.format ? col.format(row) : (row[col.key] ?? '—') }}</td><td v-if="props.actions"><button type="button" @click="emit('edit',row)">Editar</button><button type="button" class="danger" @click="emit('remove',row)">Eliminar</button></td></tr>
  <tr v-if="!rows.length"><td :colspan="columns.length+1" class="empty">No hay registros para mostrar.</td></tr></tbody></table></div>
  <div class="pager" v-if="pages>1"><button :disabled="page<=1" @click="page--">Anterior</button><span>Página {{ Math.min(page,pages) }} de {{ pages }}</span><button :disabled="page>=pages" @click="page++">Siguiente</button></div>
 </template>

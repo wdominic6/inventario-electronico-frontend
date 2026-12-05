@@ -5,6 +5,7 @@ import { tokenStorage } from '@/services/api'
 import MainLayout from '@/layouts/MainLayout.vue'
 import AuthLayout from '@/layouts/AuthLayout.vue'
 import LoginView from '@/views/auth/LoginView.vue'
+import SinAccesoView from '@/views/auth/SinAccesoView.vue'
 import InicioView from '@/views/catalogo/InicioView.vue'
 import GestionView from '@/views/catalogo/GestionView.vue'
 import AlmacenView from '@/views/movimientos/AlmacenView.vue'
@@ -21,7 +22,7 @@ const protect = (roles) => async () => {
 }
 export default [
   { path: '/login', component: AuthLayout, children: [{ path: '', name: 'login', component: LoginView }] },
-  { path: '/sin-acceso', component: { template: '<main style="padding:40px"><h1>Acceso denegado</h1><p>No tienes permiso para esta sección.</p><a href="/">Volver al inicio</a></main>' } },
+  { path: '/sin-acceso', name: 'sin-acceso', component: SinAccesoView },
   {
     path: '/', component: MainLayout, beforeEnter: protect(all), children: [
       { path: '', name: 'inicio', component: InicioView },
