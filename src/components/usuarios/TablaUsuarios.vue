@@ -1,4 +1,6 @@
 <script setup>
+import { useAuthStore } from '@/stores/auth.store'
+
 const props = defineProps({
   users: {
     type: Array,
@@ -15,6 +17,11 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['edit', 'toggle-status', 'view-audit'])
+const auth = useAuthStore()
+
+function isSelfUser(user) {
+  return Boolean(auth.user?.id && Number(auth.user.id) === Number(user.id))
+}
 
 const ROLE_META = {
   admin: { label: 'Administrador', className: 'role-admin' },
@@ -97,11 +104,15 @@ function formatLastAccess(isoDate) {
                 type="button"
                 class="action-btn"
                 :class="user.is_active ? 'action-danger' : 'action-success'"
-                :disabled="Number(togglingUserId) === Number(user.id)"
+                :disabled="
+                  Number(togglingUserId) === Number(user.id) || (user.is_active && isSelfUser(user))
+                "
                 :title="
-                  user.is_active
-                    ? 'Desactivar cuenta y revocar sesiones activas'
-                    : 'Reactivar acceso del usuario'
+                  user.is_active && isSelfUser(user)
+                    ? 'No puede desactivar su propia cuenta activa'
+                    : user.is_active
+                      ? 'Desactivar cuenta y revocar sesiones activas'
+                      : 'Reactivar acceso del usuario'
                 "
                 @click="emit('toggle-status', user)"
               >

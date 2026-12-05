@@ -1,4 +1,7 @@
 <script setup>
+import { computed } from 'vue'
+import { useAuthStore } from '@/stores/auth.store'
+
 const props = defineProps({
   alerts: {
     type: Array,
@@ -15,6 +18,9 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['inspect-availability', 'inspect-kardex'])
+
+const auth = useAuthStore()
+const canViewKardex = computed(() => ['admin', 'almacen'].includes(auth.user?.role))
 
 function calculateCoveragePercent(current, min) {
   const minVal = Number(min || 0)
@@ -105,6 +111,7 @@ function calculateDeficit(current, min) {
                 Otras Sedes
               </button>
               <button
+                v-if="canViewKardex"
                 type="button"
                 class="action-btn action-secondary"
                 title="Ver historial Kardex del componente"

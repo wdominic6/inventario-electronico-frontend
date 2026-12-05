@@ -51,11 +51,11 @@ export const useConsultasStore = defineStore('consultas', () => {
     const f = filters.value
     return Boolean(
       f.q.trim() ||
-        f.category_id ||
-        f.branch_id ||
-        f.package_type.trim() ||
-        f.voltage.trim() ||
-        f.only_available,
+      f.category_id ||
+      f.branch_id ||
+      f.package_type.trim() ||
+      f.voltage.trim() ||
+      f.only_available,
     )
   })
 
@@ -235,6 +235,25 @@ export const useConsultasStore = defineStore('consultas', () => {
     }
   }
 
+  function resetState() {
+    stopAutoRefresh()
+    items.value = []
+    meta.value = DEFAULT_META()
+    filters.value = DEFAULT_FILTERS()
+    branches.value = []
+    categories.value = []
+    selectedProductAvailability.value = null
+    branchInventoryItems.value = []
+    branchInventoryMeta.value = DEFAULT_META()
+    loading.value = false
+    availabilityLoading.value = false
+    branchInventoryLoading.value = false
+    catalogLoading.value = false
+    error.value = null
+    validationErrors.value = {}
+    lastUpdatedAt.value = null
+  }
+
   return {
     items,
     enrichedItems,
@@ -263,6 +282,7 @@ export const useConsultasStore = defineStore('consultas', () => {
     resetFilters,
     startAutoRefresh,
     stopAutoRefresh,
+    resetState,
   }
 })
 
