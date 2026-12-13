@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.store'
+import { useComunicacionStore } from '@/stores/comunicacion.store'
 
 defineProps({
   abierto: { type: Boolean, default: false },
@@ -9,6 +10,7 @@ defineProps({
 
 const emit = defineEmits(['cerrar'])
 const auth = useAuthStore()
+const comunicacion = useComunicacionStore()
 const route = useRoute()
 
 const todos = ['admin', 'almacen', 'ventas']
@@ -36,6 +38,7 @@ const grupos = [
       { label: 'Entradas', to: '/almacen/entradas', roles: almacen },
       { label: 'Salidas', to: '/almacen/salidas', roles: almacen },
       { label: 'Traslados', to: '/almacen/traslados', roles: almacen },
+      { label: 'Transferencias (Estados)', to: '/almacen/transferencias-estado', roles: almacen },
       { label: 'Historial', to: '/almacen/historial', roles: almacen },
     ],
   },
@@ -105,6 +108,16 @@ watch(
   },
   { immediate: true },
 )
+
+watch(
+  () => auth.authenticated,
+  (isAuth) => {
+    if (isAuth) {
+      comunicacion.refreshSummary()
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -164,6 +177,21 @@ watch(
           </RouterLink>
         </div>
       </div>
+      <RouterLink
+        v-if="todos.includes(rolActual)"
+        to="/comunicaciones"
+        class="home-link comm-link"
+        :class="{ active: route.path === '/comunicaciones' }"
+        @click="emit('cerrar')"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+        <span class="comm-label">Comunicación</span>
+        <span v-if="comunicacion.summary.pending > 0" class="comm-badge">
+          {{ comunicacion.summary.pending }}
+        </span>
+      </RouterLink>
     </nav>
 
     <div class="footer">Ingeniería de Software · 2026</div>
@@ -204,6 +232,17 @@ watch(
 .group-button.group-current { color: #93c5fd; }
 .group-button.group-current .group-icon { color: #93c5fd; }
 .home-link.active { background: #29486c; color: #fff; }
+.comm-link { margin-top: 4px; }
+.comm-label { flex: 1; }
+.comm-badge {
+  background: #ef4444;
+  color: #fff;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
 .chevron { width: 15px; height: 15px; flex: none; color: #9db4cf; transition: transform 0.18s ease; }
 .chevron.expanded { transform: rotate(180deg); }
 .group-items { display: flex; flex-direction: column; gap: 2px; margin: 1px 0 5px 20px; padding: 2px 0 2px 12px; border-left: 1px solid #344c67; }

@@ -78,6 +78,10 @@ Todos los servicios del Frontend deben consumir exactamente las rutas expuestas 
 - `api.get(\`/reports/kardex/\${productId}?branch_id=...&date_from=...&date_to=...\`)`
   - Historial cronológico de entradas, salidas, traslados y saldo de un componente.
 
+### Comunicación Interna y Transferencias por Estados (`src/services/comunicacion.service.js`, `src/services/transferencias.service.js`)
+- `api.get('/communications/summary')` / `api.get('/communications')` / `api.post('/communications', payload)` / `api.get(\`/communications/\${id}\`)` / `api.post(\`/communications/\${id}/replies\`, { content })` / `api.patch(\`/communications/\${id}/status\`, { status })`
+- `api.get('/transfers')` / `api.post('/transfers', payload)` / `api.get(\`/transfers/\${id}\`)` / `api.post(\`/transfers/\${id}/dispatch\`, payload)` / `api.post(\`/transfers/\${id}/receive\`, payload)` / `api.post(\`/transfers/\${id}/cancel\`, { reason })`
+
 ---
 
 ## 3. Manejo de Errores con `ApiError`

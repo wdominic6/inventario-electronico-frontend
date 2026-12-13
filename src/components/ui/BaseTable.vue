@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useSlots, watch } from 'vue'
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },
@@ -9,6 +9,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['edit', 'remove'])
+const slots = useSlots()
+const showActionsCol = computed(() => props.actions || Boolean(slots['row-actions']))
 
 const page = ref(1)
 const pages = computed(() => Math.max(1, Math.ceil(props.rows.length / props.pageSize)))
@@ -31,7 +33,7 @@ watch(
       <thead>
         <tr>
           <th v-for="col in columns" :key="col.key">{{ col.label }}</th>
-          <th v-if="props.actions">Acciones</th>
+          <th v-if="showActionsCol">Acciones</th>
         </tr>
       </thead>
       <tbody>
@@ -39,13 +41,16 @@ watch(
           <td v-for="col in columns" :key="col.key">
             {{ col.format ? col.format(row) : (row[col.key] ?? '—') }}
           </td>
-          <td v-if="props.actions">
-            <button type="button" @click="emit('edit', row)">Editar</button>
-            <button type="button" class="danger" @click="emit('remove', row)">Eliminar</button>
+          <td v-if="showActionsCol">
+            <slot name="row-actions" :row="row" />
+            <button v-if="props.actions" type="button" @click="emit('edit', row)">Editar</button>
+            <button v-if="props.actions" type="button" class="danger" @click="emit('remove', row)">
+              Eliminar
+            </button>
           </td>
         </tr>
         <tr v-if="!rows.length">
-          <td :colspan="props.actions ? columns.length + 1 : columns.length" class="empty">
+          <td :colspan="showActionsCol ? columns.length + 1 : columns.length" class="empty">
             No hay registros para mostrar.
           </td>
         </tr>
