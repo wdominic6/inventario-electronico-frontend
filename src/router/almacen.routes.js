@@ -79,6 +79,12 @@ export default [
         meta: { resource: 'locations', title: 'Ubicaciones' },
       },
       {
+        path: 'proveedores',
+        name: 'proveedores',
+        component: GestionView,
+        meta: { resource: 'suppliers', title: 'Proveedores' },
+      },
+      {
         path: 'almacen',
         name: 'almacen',
         component: AlmacenView,

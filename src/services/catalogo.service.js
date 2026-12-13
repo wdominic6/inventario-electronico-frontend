@@ -1,6 +1,12 @@
 import api from '@/services/api'
 
-const endpoint = { products: '/products', categories: '/categories', branches: '/branches', locations: '/locations' }
+const endpoint = {
+  products: '/products',
+  categories: '/categories',
+  branches: '/branches',
+  locations: '/locations',
+  suppliers: '/suppliers',
+}
 
 const query = (params = {}) => {
   const qs = new URLSearchParams(

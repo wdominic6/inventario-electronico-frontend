@@ -45,6 +45,9 @@ function createInitialForm() {
 const branches = ref([])
 const products = ref([])
 const locations = ref([])
+const suppliers = ref([])
+const scanCode = ref('')
+const scanFeedback = ref('')
 const error = ref('')
 const notice = ref('')
 const busy = ref(false)
@@ -73,6 +76,8 @@ function removeItem(index) {
 // Reiniciar estado completo al cambiar entre /almacen/entradas, /salidas y /traslados (C5)
 watch(type, () => {
   data.value = createInitialForm()
+  scanCode.value = ''
+  scanFeedback.value = ''
   error.value = ''
   notice.value = ''
 })
@@ -116,12 +121,54 @@ onMounted(async () => {
       catalogoService.list('branches', { is_active: 1 }),
       catalogoService.list('products', { per_page: 100, is_active: 1 }),
       catalogoService.list('locations', { is_active: 1 }),
+      catalogoService.list('suppliers', { is_active: 1 }).catch(() => ({ data: [] })),
     ])
-    ;[branches.value, products.value, locations.value] = results.map(unwrap)
+    ;[branches.value, products.value, locations.value, suppliers.value] = results.map(unwrap)
   } catch (e) {
     error.value = 'No se pudieron cargar los catálogos: ' + e.message
   }
 })
+
+function handleMovementScan() {
+  const code = scanCode.value.trim().toLowerCase()
+  if (!code) return
+
+  const matched = products.value.find(
+    (p) =>
+      String(p.barcode || '').toLowerCase() === code || String(p.sku || '').toLowerCase() === code,
+  )
+
+  if (!matched) {
+    scanFeedback.value = `No se encontró ningún producto activo con código "${scanCode.value.trim()}".`
+    return
+  }
+
+  const existing = data.value.items.find((item) => Number(item.product_id) === Number(matched.id))
+  if (existing) {
+    existing.quantity = Number(existing.quantity || 0) + 1
+    scanFeedback.value = `Cantidad incrementada (+1) para [${matched.sku}] ${matched.name}.`
+  } else {
+    const emptySlot = data.value.items.find((item) => !item.product_id)
+    if (emptySlot) {
+      emptySlot.product_id = matched.id
+      emptySlot.quantity = 1
+      if (type.value === 'entry' && matched.unit_cost !== undefined && matched.unit_cost !== null) {
+        emptySlot.unit_cost = matched.unit_cost
+      }
+    } else {
+      const nextItem = createEmptyItem()
+      nextItem.product_id = matched.id
+      nextItem.quantity = 1
+      if (type.value === 'entry' && matched.unit_cost !== undefined && matched.unit_cost !== null) {
+        nextItem.unit_cost = matched.unit_cost
+      }
+      data.value.items.push(nextItem)
+    }
+    scanFeedback.value = `Componente agregado: [${matched.sku}] ${matched.name}.`
+  }
+
+  scanCode.value = ''
+}
 
 function validate() {
   if (type.value === 'entry' && !data.value.supplier_name.trim()) {
@@ -186,7 +233,14 @@ async function submit() {
     } else {
       payload.branch_id = Number(data.value.branch_id)
       if (type.value === 'entry') {
-        payload.supplier_name = data.value.supplier_name.trim()
+        const cleanSupplierName = data.value.supplier_name.trim()
+        payload.supplier_name = cleanSupplierName
+        const matchedSupplier = suppliers.value.find(
+          (s) => String(s.name || '').trim().toLowerCase() === cleanSupplierName.toLowerCase(),
+        )
+        if (matchedSupplier) {
+          payload.supplier_id = matchedSupplier.id
+        }
       } else {
         payload.reason = data.value.reason
         payload.customer_reference = data.value.customer_reference?.trim() || null
@@ -242,7 +296,16 @@ async function submit() {
         </template>
         <label v-if="type === 'entry'">
           Proveedor
-          <input v-model.trim="data.supplier_name" required maxlength="150" />
+          <input
+            v-model.trim="data.supplier_name"
+            list="suppliers-datalist"
+            placeholder="Seleccione o escriba razón social"
+            required
+            maxlength="150"
+          />
+          <datalist id="suppliers-datalist">
+            <option v-for="s in suppliers" :key="s.id" :value="s.name" />
+          </datalist>
         </label>
         <label v-if="type === 'exit'">
           Motivo
@@ -263,6 +326,24 @@ async function submit() {
       </div>
 
       <h3>Productos del movimiento</h3>
+      <div v-if="type !== 'transfer'" class="scanner-box">
+        <label class="scanner-label">
+          Modo Escáner Rápido (Código de Barras / SKU)
+          <div class="scanner-row">
+            <input
+              v-model="scanCode"
+              type="search"
+              placeholder="Escanee código de barras o escriba SKU y presione Enter..."
+              autocomplete="off"
+              @keydown.enter.prevent="handleMovementScan"
+            />
+            <button type="button" class="subtle" @click="handleMovementScan">
+              Agregar por código
+            </button>
+          </div>
+        </label>
+        <small v-if="scanFeedback" class="scan-feedback">{{ scanFeedback }}</small>
+      </div>
       <div v-for="(item, index) in data.items" :key="item._uid" class="item">
         <label>
           Producto
@@ -437,5 +518,27 @@ button:disabled {
 .success {
   color: #047857;
   margin: 0;
+}
+.scanner-box {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 6px;
+}
+.scanner-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.scanner-row input {
+  flex: 1 1 260px;
+  background: #fff;
+}
+.scan-feedback {
+  color: #1e40af;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 </style>

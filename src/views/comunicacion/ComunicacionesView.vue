@@ -1,11 +1,14 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import { catalogoService } from '@/services/catalogo.service'
 import { comunicacionService } from '@/services/comunicacion.service'
 import { useComunicacionStore } from '@/stores/comunicacion.store'
 
+const route = useRoute()
+const router = useRouter()
 const store = useComunicacionStore()
 
 const CATEGORY_LABELS = {
@@ -244,8 +247,40 @@ function resetFilters() {
   loadThreads(false)
 }
 
+function applyComposeQuery() {
+  if (route.query.compose !== '1') return
+
+  const validRoles = ['todos', 'admin', 'almacen', 'ventas']
+  const validCategories = [
+    'solicitud_stock',
+    'consulta_venta',
+    'coordinacion_traslado',
+    'aviso_general',
+  ]
+  const validPriorities = ['normal', 'alta', 'urgente']
+
+  createError.value = ''
+  newThread.target_role = validRoles.includes(String(route.query.target_role))
+    ? String(route.query.target_role)
+    : 'almacen'
+  newThread.category = validCategories.includes(String(route.query.category))
+    ? String(route.query.category)
+    : 'solicitud_stock'
+  newThread.priority = validPriorities.includes(String(route.query.priority))
+    ? String(route.query.priority)
+    : 'normal'
+  newThread.branch_id = route.query.branch_id ? Number(route.query.branch_id) : ''
+  newThread.product_id = route.query.product_id ? Number(route.query.product_id) : ''
+  newThread.subject = route.query.subject ? String(route.query.subject).slice(0, 150) : ''
+  newThread.content = route.query.content ? String(route.query.content).slice(0, 3000) : ''
+  createOpen.value = true
+
+  router.replace({ query: {} })
+}
+
 onMounted(async () => {
   await Promise.all([loadCatalogs(), loadThreads(false)])
+  applyComposeQuery()
 })
 </script>
 

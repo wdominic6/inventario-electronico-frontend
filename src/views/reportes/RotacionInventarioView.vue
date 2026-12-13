@@ -1,27 +1,54 @@
 <script setup>
-import { computed, onMounted, reactive } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportesStore } from '@/stores/reportes.store'
+import reportesService from '@/services/reportes.service'
+import { openPrintableReport } from '@/utils/exportacion'
 import SubnavVentasReportes from '@/components/reportes/SubnavVentasReportes.vue'
+import CurvaParetoAbc from '@/components/reportes/CurvaParetoAbc.vue'
 import TablaRotacionAbc from '@/components/reportes/TablaRotacionAbc.vue'
 
 const router = useRouter()
 const store = useReportesStore()
+const exporting = ref(false)
+const exportError = ref('')
 
 const localFilters = reactive({
   branch_id: store.rotationFilters.branch_id || '',
   date_from: store.rotationFilters.date_from || '',
   date_to: store.rotationFilters.date_to || '',
+  criterion: store.rotationFilters.criterion || 'value',
   per_page: Number(store.rotationFilters.per_page || 20),
 })
 
+const currencyFormatter = new Intl.NumberFormat('es-PE', {
+  style: 'currency',
+  currency: 'PEN',
+  minimumFractionDigits: 2,
+})
+
 const abcStats = computed(() => {
+  const summary = store.rotationAbcSummary
+  if (summary) {
+    return {
+      classA: Number(summary.class_a_count || 0),
+      classB: Number(summary.class_b_count || 0),
+      classC: Number(summary.class_c_count || 0),
+      totalMoved: Number(summary.total_quantity || 0),
+      totalValue: Number(summary.total_value || 0),
+      classAValueShare: Number(summary.class_a_value_share || 0),
+      paretoItems: Array.isArray(summary.pareto_top) ? summary.pareto_top : [],
+    }
+  }
   const list = store.rotationWithAbc
   return {
     classA: list.filter((item) => item.abc_class === 'A').length,
     classB: list.filter((item) => item.abc_class === 'B').length,
     classC: list.filter((item) => item.abc_class === 'C').length,
     totalMoved: list.reduce((sum, item) => sum + Number(item.quantity_moved || 0), 0),
+    totalValue: list.reduce((sum, item) => sum + Number(item.total_value || 0), 0),
+    classAValueShare: 0,
+    paretoItems: list.slice(0, 12),
   }
 })
 
@@ -41,8 +68,72 @@ async function resetRotationFilters() {
   localFilters.branch_id = ''
   localFilters.date_from = ''
   localFilters.date_to = ''
+  localFilters.criterion = 'value'
   localFilters.per_page = 20
   await applyRotationFilters(1)
+}
+
+async function handleExportCsv() {
+  exporting.value = true
+  exportError.value = ''
+  try {
+    await reportesService.exportRotationCsv({
+      branch_id: localFilters.branch_id,
+      date_from: localFilters.date_from,
+      date_to: localFilters.date_to,
+      criterion: localFilters.criterion,
+    })
+  } catch (err) {
+    exportError.value = err?.message || 'No se pudo exportar la rotación ABC a CSV.'
+  } finally {
+    exporting.value = false
+  }
+}
+
+function handlePrintPdf() {
+  exportError.value = ''
+  const selectedBranch =
+    store.branches.find((b) => String(b.id) === String(localFilters.branch_id))?.name ||
+    'Consolidado (Todas las sucursales)'
+
+  openPrintableReport({
+    title: 'Reporte de Rotación de Inventario y Modelo ABC',
+    subtitle: 'Clasificación de componentes electrónicos según principio de Pareto (Lima Camizan, 2024).',
+    metaItems: [
+      { label: 'Sucursal', value: selectedBranch },
+      {
+        label: 'Criterio ABC',
+        value: localFilters.criterion === 'value' ? 'Valorizado (S/)' : 'Volumen (Unidades)',
+      },
+      { label: 'Desde', value: localFilters.date_from || 'Últimos 30 días' },
+      { label: 'Hasta', value: localFilters.date_to || 'Hoy' },
+    ],
+    summaryCards: [
+      { label: 'Clase A (0%–80%)', value: `${abcStats.value.classA} SKUs` },
+      { label: 'Clase B (80%–95%)', value: `${abcStats.value.classB} SKUs` },
+      { label: 'Clase C (>95%)', value: `${abcStats.value.classC} SKUs` },
+      {
+        label: 'Valor Total Movilizado',
+        value: currencyFormatter.format(abcStats.value.totalValue),
+      },
+    ],
+    columns: [
+      { key: 'rank', label: '#', align: 'right' },
+      { key: 'abc_class', label: 'Clase' },
+      { key: 'sku', label: 'SKU' },
+      { key: 'name', label: 'Componente' },
+      { key: 'movement_count', label: 'Oper.', align: 'right' },
+      { key: 'quantity_moved', label: 'Unidades', align: 'right' },
+      {
+        label: 'Valor (S/)',
+        align: 'right',
+        value: (r) => currencyFormatter.format(Number(r.total_value || 0)),
+      },
+      { label: '% Acum.', align: 'right', value: (r) => `${r.cumulative_percent}%` },
+      { key: 'control_policy', label: 'Política Sugerida' },
+    ],
+    rows: store.rotationWithAbc,
+  })
 }
 
 function goToKardex(productId) {
@@ -62,34 +153,65 @@ function goToAvailability(productId) {
   <section class="view-page">
     <SubnavVentasReportes
       title="Reporte de Rotación de Inventario y Clasificación ABC"
-      subtitle="Análisis de componentes electrónicos de mayor y menor movimiento por sucursal y rango de fechas para decisiones de abastecimiento (RF07)."
+      subtitle="Análisis global de Pareto por valorización monetaria (S/) o volumen de unidades para planificar abastecimiento y control selectivo (RF07 · Modelo ABC)."
       :last-updated-at="store.lastUpdatedAt"
-    />
+    >
+      <template #actions>
+        <button
+          type="button"
+          class="btn-export"
+          :disabled="exporting || store.loadingRotation"
+          @click="handleExportCsv"
+        >
+          {{ exporting ? 'Exportando...' : 'Exportar CSV (Excel)' }}
+        </button>
+        <button
+          type="button"
+          class="btn-export btn-export-pdf"
+          :disabled="store.loadingRotation || store.rotationWithAbc.length === 0"
+          @click="handlePrintPdf"
+        >
+          Imprimir / PDF
+        </button>
+      </template>
+    </SubnavVentasReportes>
 
     <section class="abc-summary-grid">
       <div class="abc-box box-a">
-        <span class="abc-box-title">Clase A · Alta Rotación (0%–80% Vol.)</span>
+        <span class="abc-box-title">Clase A · Alta Prioridad (0%–80%)</span>
         <strong>{{ abcStats.classA }} componentes</strong>
-        <small>Artículos críticos de abastecimiento continuo</small>
+        <small>Concentra {{ abcStats.classAValueShare }}% del valor · Control continuo</small>
       </div>
       <div class="abc-box box-b">
-        <span class="abc-box-title">Clase B · Rotación Media (80%–95% Vol.)</span>
+        <span class="abc-box-title">Clase B · Prioridad Media (80%–95%)</span>
         <strong>{{ abcStats.classB }} componentes</strong>
         <small>Reposición periódica moderada</small>
       </div>
       <div class="abc-box box-c">
-        <span class="abc-box-title">Clase C · Baja Rotación (95%–100% Vol.)</span>
+        <span class="abc-box-title">Clase C · Baja Prioridad (95%–100%)</span>
         <strong>{{ abcStats.classC }} componentes</strong>
-        <small>Control de sobrestock e inmovilización</small>
+        <small>Control simplificado y reposición por lotes</small>
       </div>
       <div class="abc-box box-total">
-        <span class="abc-box-title">Volumen Total Movilizado (Página)</span>
-        <strong>{{ abcStats.totalMoved.toLocaleString('es-PE') }} unidades</strong>
-        <small>Entradas, salidas y transferencias registradas</small>
+        <span class="abc-box-title">Valor y Volumen Global Movilizado</span>
+        <strong>{{ currencyFormatter.format(abcStats.totalValue) }}</strong>
+        <small>{{ abcStats.totalMoved.toLocaleString('es-PE') }} unidades en el periodo</small>
       </div>
     </section>
 
     <form class="filters-bar" @submit.prevent="applyRotationFilters(1)">
+      <div class="filter-field">
+        <label for="rot-criterion">Criterio Modelo ABC</label>
+        <select
+          id="rot-criterion"
+          v-model="localFilters.criterion"
+          @change="applyRotationFilters(1)"
+        >
+          <option value="value">Valorizado (Cantidad × Costo S/)</option>
+          <option value="quantity">Volumen (Unidades movilizadas)</option>
+        </select>
+      </div>
+
       <div class="filter-field">
         <label for="rot-branch">Sucursal</label>
         <select id="rot-branch" v-model="localFilters.branch_id" @change="applyRotationFilters(1)">
@@ -138,9 +260,15 @@ function goToAvailability(productId) {
       </div>
     </form>
 
-    <div v-if="store.error" class="alert-error" role="alert">
-      {{ store.error }}
+    <div v-if="store.error || exportError" class="alert-error" role="alert">
+      {{ store.error || exportError }}
     </div>
+
+    <CurvaParetoAbc
+      v-if="!store.loadingRotation"
+      :items="abcStats.paretoItems"
+      :criterion="localFilters.criterion"
+    />
 
     <TablaRotacionAbc
       :items="store.rotationWithAbc"
@@ -193,6 +321,28 @@ function goToAvailability(productId) {
     Roboto,
     sans-serif;
   color: #0f172a;
+}
+
+.btn-export {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #065f46;
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.btn-export-pdf {
+  color: #1e293b;
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+}
+
+.btn-export:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .abc-summary-grid {
@@ -258,7 +408,7 @@ function goToAvailability(productId) {
 }
 
 .filter-field {
-  flex: 1 1 190px;
+  flex: 1 1 180px;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;

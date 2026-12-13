@@ -16,6 +16,7 @@ Todos los servicios del Frontend deben consumir exactamente las rutas expuestas 
 - **Sucursales**: `api.get('/branches')`, `api.post('/branches', body)`, `api.put(\`/branches/\${id}\`, body)`, `api.delete(\`/branches/\${id}\`)`.
 - **Categorías**: `api.get('/categories')`, `api.post('/categories', body)`, `api.put(\`/categories/\${id}\`, body)`, `api.delete(\`/categories/\${id}\`)`.
 - **Ubicaciones en estantería**: `api.get(\`/locations?branch_id=\${branchId}\`)`, `api.post('/locations', body)`, `api.put(\`/locations/\${id}\`, body)`, `api.delete(\`/locations/\${id}\`)`.
+- **Proveedores (directorio referencial)**: `api.get('/suppliers?q=...&is_active=...')`, `api.get(\`/suppliers/\${id}\`)`, `api.post('/suppliers', body)`, `api.put(\`/suppliers/\${id}\`, body)`, `api.delete(\`/suppliers/\${id}\`)`.
 - **Productos electrónicos**:
   - `api.get('/products?q=...&category_id=...&page=...')`
   - `api.get(\`/products/\${id}\`)`
@@ -46,7 +47,7 @@ Todos los servicios del Frontend deben consumir exactamente las rutas expuestas 
 ### C. `src/services/movimientos.service.js` (Conecta con William)
 - `api.get('/movements?branch_id=...&type=...&date_from=...&date_to=...')`
 - `api.get(\`/movements/\${id}\`)`
-- `api.post('/movements/entry', { branch_id, reference_code, supplier_name, notes, items: [{ product_id, location_id, quantity, unit_cost }] })`
+- `api.post('/movements/entry', { branch_id, reference_code, supplier_id, supplier_name, notes, items: [{ product_id, location_id, quantity, unit_cost }] })`
 - `api.post('/movements/exit', { branch_id, reference_code, reason, notes, items: [{ product_id, location_id, quantity }] })`
 - `api.post('/movements/transfer', { source_branch_id, target_branch_id, reference_code, notes, items: [{ product_id, source_location_id, target_location_id, quantity }] })`
 
@@ -72,11 +73,12 @@ Todos los servicios del Frontend deben consumir exactamente las rutas expuestas 
 - `api.get('/alerts/low-stock?branch_id=...&severity=...')`
   - Lista de componentes electrónicos que alcanzaron o bajaron de su `min_stock` (stock de seguridad).
 - `api.get('/reports/dashboard-summary')`
-  - Indicadores clave (KPIs) para gerencia/administradores.
-- `api.get('/reports/rotation?date_from=...&date_to=...&branch_id=...')`
-  - Reporte de rotación de inventario y clasificación ABC.
+  - Indicadores clave (KPIs) para gerencia/administradores, incluyendo `stock_health_rate`, `critical_stockout_alerts`, `value_by_branch` y `value_by_category`.
+- `api.get('/reports/rotation?criterion=value|quantity&date_from=...&date_to=...&branch_id=...')`
+  - Reporte global de rotación de inventario, clasificación ABC (`total_value`, `abc_class`, `cumulative_percent`, `control_policy`) y `meta.abc_summary` con `pareto_top`.
 - `api.get(\`/reports/kardex/\${productId}?branch_id=...&date_from=...&date_to=...\`)`
   - Historial cronológico de entradas, salidas, traslados y saldo de un componente.
+- Exportaciones CSV (UTF-8 BOM): `/reports/export/inventory`, `/reports/export/alerts`, `/reports/export/kardex/${productId}`, `/reports/export/rotation`.
 
 ### Comunicación Interna y Transferencias por Estados (`src/services/comunicacion.service.js`, `src/services/transferencias.service.js`)
 - `api.get('/communications/summary')` / `api.get('/communications')` / `api.post('/communications', payload)` / `api.get(\`/communications/\${id}\`)` / `api.post(\`/communications/\${id}/replies\`, { content })` / `api.patch(\`/communications/\${id}/status\`, { status })`

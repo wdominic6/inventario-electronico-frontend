@@ -12,6 +12,16 @@ const props = defineProps({
 
 const emit = defineEmits(['inspect-kardex', 'inspect-availability'])
 
+const currencyFormatter = new Intl.NumberFormat('es-PE', {
+  style: 'currency',
+  currency: 'PEN',
+  minimumFractionDigits: 2,
+})
+
+function formatCurrency(val) {
+  return currencyFormatter.format(Number(val || 0))
+}
+
 function abcBadgeInfo(abcClass) {
   if (abcClass === 'A') {
     return {
@@ -50,7 +60,9 @@ function abcBadgeInfo(abcClass) {
           <th>Categoría</th>
           <th class="text-right">N.º Operaciones</th>
           <th class="text-right">Unidades Movilizadas</th>
+          <th class="text-right">Valor Movilizado (S/)</th>
           <th>Volumen Relativo / % Acumulado</th>
+          <th>Política de Control</th>
           <th class="text-right">Detalle</th>
         </tr>
       </thead>
@@ -73,6 +85,9 @@ function abcBadgeInfo(abcClass) {
           <td class="text-right">
             <strong>{{ row.quantity_moved }}</strong>
           </td>
+          <td class="text-right">
+            <strong>{{ formatCurrency(row.total_value) }}</strong>
+          </td>
           <td>
             <div class="volume-cell">
               <div class="bar-track">
@@ -86,6 +101,9 @@ function abcBadgeInfo(abcClass) {
                 {{ row.share_percent }}% del total (Acum.: {{ row.cumulative_percent }}%)
               </small>
             </div>
+          </td>
+          <td>
+            <small class="policy-caption">{{ row.control_policy || '—' }}</small>
           </td>
           <td class="text-right">
             <div class="actions-cell">
@@ -236,6 +254,11 @@ function abcBadgeInfo(abcClass) {
 .share-caption {
   font-size: 0.725rem;
   color: #64748b;
+}
+
+.policy-caption {
+  font-size: 0.75rem;
+  color: #334155;
 }
 
 .actions-cell {

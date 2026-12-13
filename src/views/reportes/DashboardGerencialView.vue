@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportesStore } from '@/stores/reportes.store'
 import SubnavVentasReportes from '@/components/reportes/SubnavVentasReportes.vue'
@@ -9,6 +9,30 @@ import TablaRotacionAbc from '@/components/reportes/TablaRotacionAbc.vue'
 
 const router = useRouter()
 const store = useReportesStore()
+
+const currencyFormatter = new Intl.NumberFormat('es-PE', {
+  style: 'currency',
+  currency: 'PEN',
+  minimumFractionDigits: 2,
+})
+
+const branchBars = computed(() => {
+  const list = store.summary?.value_by_branch || []
+  const maxVal = Math.max(...list.map((b) => Number(b.inventory_value || 0)), 1)
+  return list.map((b) => ({
+    ...b,
+    pct: Math.max(4, Math.round((Number(b.inventory_value || 0) / maxVal) * 100)),
+  }))
+})
+
+const categoryBars = computed(() => {
+  const list = store.summary?.value_by_category || []
+  const maxVal = Math.max(...list.map((c) => Number(c.inventory_value || 0)), 1)
+  return list.map((c) => ({
+    ...c,
+    pct: Math.max(4, Math.round((Number(c.inventory_value || 0) / maxVal) * 100)),
+  }))
+})
 
 onMounted(async () => {
   await refreshAllDashboardData()
@@ -29,6 +53,21 @@ function goToKardex(payload) {
     name: 'reportes.kardex',
     params: { productId },
     query: branchId ? { branch_id: branchId } : {},
+  })
+}
+
+function coordinateReplenishment(alertItem) {
+  router.push({
+    path: '/comunicaciones',
+    query: {
+      compose: '1',
+      target_role: 'almacen',
+      category: 'solicitud_stock',
+      priority: alertItem.severity === 'critical' ? 'urgente' : 'alta',
+      branch_id: String(alertItem.branch_id || ''),
+      product_id: String(alertItem.product_id || ''),
+      subject: `Reposición requerida: ${alertItem.sku} (${alertItem.branch_name})`,
+    },
   })
 }
 </script>
@@ -58,6 +97,57 @@ function goToKardex(payload) {
 
     <KpiResumenCards :summary="store.summary" :loading="store.loadingSummary" />
 
+    <div
+      v-if="branchBars.length || categoryBars.length"
+      class="analytics-grid"
+      aria-label="Analítica de valorización"
+    >
+      <section class="panel-card">
+        <header class="panel-header">
+          <div>
+            <h2 class="panel-title">Valorización por Sucursal Activa</h2>
+            <p class="panel-subtitle">Distribución del capital inmovilizado por sede.</p>
+          </div>
+        </header>
+        <div class="bars-list">
+          <div v-for="branch in branchBars" :key="branch.branch_id" class="bar-row">
+            <div class="bar-label-row">
+              <strong>{{ branch.branch_name }}</strong>
+              <span>
+                {{ currencyFormatter.format(branch.inventory_value) }} ·
+                {{ Number(branch.total_units || 0).toLocaleString('es-PE') }} uds.
+              </span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill bar-branch" :style="{ width: `${branch.pct}%` }"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <header class="panel-header">
+          <div>
+            <h2 class="panel-title">Top Categorías por Valor en Inventario</h2>
+            <p class="panel-subtitle">Concentración económica por familia de componentes.</p>
+          </div>
+        </header>
+        <div class="bars-list">
+          <div v-for="cat in categoryBars" :key="cat.category_id" class="bar-row">
+            <div class="bar-label-row">
+              <strong>{{ cat.category_name }}</strong>
+              <span>
+                {{ currencyFormatter.format(cat.inventory_value) }} · {{ cat.sku_count }} SKUs
+              </span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill bar-cat" :style="{ width: `${cat.pct}%` }"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
     <div class="dashboard-panels">
       <section class="panel-card">
         <header class="panel-header">
@@ -78,6 +168,7 @@ function goToKardex(payload) {
           compact
           @inspect-availability="goToAvailability"
           @inspect-kardex="goToKardex"
+          @coordinate-replenishment="coordinateReplenishment"
         />
       </section>
 
@@ -192,5 +283,49 @@ function goToKardex(payload) {
 
 .panel-link:hover {
   text-decoration: underline;
+}
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.25rem;
+}
+
+.bars-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.bar-row {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.bar-label-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: #334155;
+}
+
+.bar-track {
+  height: 0.5rem;
+  background-color: #e2e8f0;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+}
+
+.bar-branch {
+  background-color: #2563eb;
+}
+
+.bar-cat {
+  background-color: #059669;
 }
 </style>

@@ -4,6 +4,7 @@ import BaseTable from '@/components/ui/BaseTable.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import EtiquetaProductoModal from '@/components/catalogo/EtiquetaProductoModal.vue'
+import EtiquetasLoteModal from '@/components/catalogo/EtiquetasLoteModal.vue'
 import { catalogoService } from '@/services/catalogo.service'
 import { useAuthStore } from '@/stores/auth.store'
 
@@ -32,6 +33,7 @@ const search = ref('')
 const open = ref(false)
 const editing = ref(null)
 const labelProduct = ref(null)
+const batchLabelsOpen = ref(false)
 const model = ref({})
 const optionSets = ref({})
 
@@ -215,7 +217,17 @@ onMounted(() => {
           </span>
         </p>
       </div>
-      <BaseButton v-if="canWrite" @click="begin()">+ Nuevo registro</BaseButton>
+      <div class="top-actions">
+        <BaseButton
+          v-if="kind === 'products'"
+          variant="secondary"
+          :disabled="filtered.length === 0"
+          @click="batchLabelsOpen = true"
+        >
+          Imprimir etiquetas (Lote)
+        </BaseButton>
+        <BaseButton v-if="canWrite" @click="begin()">+ Nuevo registro</BaseButton>
+      </div>
     </div>
     <p v-if="error && !open" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="success" role="status">{{ notice }}</p>
@@ -327,6 +339,11 @@ onMounted(() => {
       :product="labelProduct"
       @close="labelProduct = null"
     />
+    <EtiquetasLoteModal
+      :open="batchLabelsOpen"
+      :products="filtered"
+      @close="batchLabelsOpen = false"
+    />
   </section>
 </template>
 
@@ -345,6 +362,11 @@ onMounted(() => {
 .top h2 {
   margin: 0;
   color: #14243a;
+}
+.top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .top p {
   color: #64748b;

@@ -1,12 +1,16 @@
 <script setup>
-import { onMounted, reactive } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportesStore } from '@/stores/reportes.store'
+import reportesService from '@/services/reportes.service'
+import { openPrintableReport } from '@/utils/exportacion'
 import SubnavVentasReportes from '@/components/reportes/SubnavVentasReportes.vue'
 import TablaAlertasStock from '@/components/reportes/TablaAlertasStock.vue'
 
 const router = useRouter()
 const store = useReportesStore()
+const exporting = ref(false)
+const exportError = ref('')
 
 const localFilters = reactive({
   branch_id: store.alertFilters.branch_id || '',
@@ -44,6 +48,74 @@ function goToKardex(alertItem) {
     query: { branch_id: alertItem.branch_id },
   })
 }
+
+function coordinateReplenishment(alertItem) {
+  router.push({
+    path: '/comunicaciones',
+    query: {
+      compose: '1',
+      target_role: 'almacen',
+      category: 'solicitud_stock',
+      priority: alertItem.severity === 'critical' ? 'urgente' : 'alta',
+      branch_id: String(alertItem.branch_id || ''),
+      product_id: String(alertItem.product_id || ''),
+      subject: `Reposición requerida: ${alertItem.sku} (${alertItem.branch_name})`,
+    },
+  })
+}
+
+async function handleExportCsv() {
+  exporting.value = true
+  exportError.value = ''
+  try {
+    await reportesService.exportAlertsCsv({
+      branch_id: localFilters.branch_id,
+      severity: localFilters.severity,
+    })
+  } catch (err) {
+    exportError.value = err?.message || 'No se pudieron exportar las alertas a CSV.'
+  } finally {
+    exporting.value = false
+  }
+}
+
+function handlePrintPdf() {
+  exportError.value = ''
+  const branchName =
+    store.branches.find((b) => String(b.id) === String(localFilters.branch_id))?.name ||
+    'Todas las sucursales'
+
+  openPrintableReport({
+    title: 'Reporte de Alertas de Bajo Stock y Reposición',
+    subtitle: 'Componentes con saldo menor o igual al stock mínimo configurado por sucursal.',
+    metaItems: [
+      { label: 'Sucursal', value: branchName },
+      { label: 'Severidad', value: localFilters.severity || 'Todas' },
+    ],
+    summaryCards: [
+      { label: 'Alertas Visibles', value: store.alerts.length },
+      { label: 'Críticas (Stock = 0)', value: store.criticalAlertsCount },
+      { label: 'Advertencias', value: store.warningAlertsCount },
+    ],
+    columns: [
+      {
+        label: 'Severidad',
+        value: (r) => (r.severity === 'critical' ? 'CRÍTICO (Agotado)' : 'ADVERTENCIA (Bajo)'),
+      },
+      { key: 'sku', label: 'SKU' },
+      { key: 'name', label: 'Componente' },
+      { key: 'branch_name', label: 'Sucursal' },
+      { key: 'current_stock', label: 'Stock Actual', align: 'right' },
+      { key: 'min_stock', label: 'Mínimo', align: 'right' },
+      {
+        label: 'Déficit',
+        align: 'right',
+        value: (r) => Math.max(0, Number(r.min_stock || 0) - Number(r.current_stock || 0)),
+      },
+    ],
+    rows: store.alerts,
+  })
+}
 </script>
 
 <template>
@@ -52,7 +124,26 @@ function goToKardex(alertItem) {
       title="Alertas Automáticas de Bajo Stock y Quiebre de Inventario"
       subtitle="Monitoreo de componentes electrónicos cuyo saldo actual es menor o igual al parámetro stock_minimo configurado por sucursal (RF07)."
       :last-updated-at="store.lastUpdatedAt"
-    />
+    >
+      <template #actions>
+        <button
+          type="button"
+          class="btn-export"
+          :disabled="exporting || store.loadingAlerts"
+          @click="handleExportCsv"
+        >
+          {{ exporting ? 'Exportando...' : 'Exportar CSV (Excel)' }}
+        </button>
+        <button
+          type="button"
+          class="btn-export btn-export-pdf"
+          :disabled="store.loadingAlerts || store.alerts.length === 0"
+          @click="handlePrintPdf"
+        >
+          Imprimir / PDF
+        </button>
+      </template>
+    </SubnavVentasReportes>
 
     <section class="summary-strip">
       <div class="stat-pill pill-total">
@@ -117,8 +208,8 @@ function goToKardex(alertItem) {
       </div>
     </form>
 
-    <div v-if="store.error" class="alert-error" role="alert">
-      {{ store.error }}
+    <div v-if="store.error || exportError" class="alert-error" role="alert">
+      {{ store.error || exportError }}
     </div>
 
     <TablaAlertasStock
@@ -126,6 +217,7 @@ function goToKardex(alertItem) {
       :loading="store.loadingAlerts"
       @inspect-availability="goToAvailability"
       @inspect-kardex="goToKardex"
+      @coordinate-replenishment="coordinateReplenishment"
     />
 
     <footer v-if="store.alertsMeta.last_page > 1" class="pagination-bar">
@@ -259,6 +351,23 @@ function goToKardex(alertItem) {
 .btn-secondary {
   background-color: #f8fafc;
   color: #334155;
+  border-color: #cbd5e1;
+}
+
+.btn-export {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #065f46;
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.btn-export-pdf {
+  color: #1e293b;
+  background-color: #ffffff;
   border-color: #cbd5e1;
 }
 

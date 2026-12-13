@@ -16,6 +16,11 @@ const DEFAULT_SUMMARY = () => ({
   movements_today: 0,
   movements_this_week: 0,
   operational_branches: 0,
+  critical_stockout_alerts: 0,
+  monitored_stock_pairs: 0,
+  stock_health_rate: 100,
+  value_by_branch: [],
+  value_by_category: [],
 })
 
 export const useReportesStore = defineStore('reportes', () => {
@@ -35,12 +40,14 @@ export const useReportesStore = defineStore('reportes', () => {
   })
 
   const rotationItems = ref([])
+  const rotationAbcSummary = ref(null)
   const dashboardRotationRaw = ref([])
   const rotationMeta = ref(DEFAULT_META())
   const rotationFilters = ref({
     branch_id: '',
     date_from: '',
     date_to: '',
+    criterion: 'value',
     page: 1,
     per_page: 20,
   })
@@ -78,55 +85,67 @@ export const useReportesStore = defineStore('reportes', () => {
     () => alerts.value.filter((item) => item.severity === 'warning').length,
   )
 
-  function computeAbcRows(list, pageOffset = 0) {
-    const totalQuantityMoved = list.reduce((sum, row) => sum + Number(row.quantity_moved || 0), 0)
-    const maxQuantity = list.reduce((max, row) => Math.max(max, Number(row.quantity_moved || 0)), 1)
+  function computeAbcRows(list, pageOffset = 0, criterion = 'value') {
+    const useValue = criterion === 'value'
+    const metricOf = (row) =>
+      useValue ? Number(row.total_value ?? row.quantity_moved ?? 0) : Number(row.quantity_moved || 0)
+    const maxMetric = list.reduce((max, row) => Math.max(max, metricOf(row)), 1)
+    const totalMetric = list.reduce((sum, row) => sum + metricOf(row), 0)
 
     let cumulative = 0
 
     return list.map((row, index) => {
       const qty = Number(row.quantity_moved || 0)
-      const share = totalQuantityMoved > 0 ? (qty / totalQuantityMoved) * 100 : 0
-      const previousCumulative = cumulative
-      cumulative += share
+      const totalValue = Number(row.total_value ?? 0)
+      const metric = metricOf(row)
+      const fallbackShare = totalMetric > 0 ? (metric / totalMetric) * 100 : 0
+      cumulative += fallbackShare
 
-      let abcClass = 'C'
-      if (qty > 0 && totalQuantityMoved > 0) {
-        if (previousCumulative < 80) {
-          abcClass = 'A'
-        } else if (previousCumulative < 95) {
-          abcClass = 'B'
+      let fallbackClass = 'C'
+      if (metric > 0 && totalMetric > 0) {
+        if (cumulative - fallbackShare < 80) {
+          fallbackClass = 'A'
+        } else if (cumulative - fallbackShare < 95) {
+          fallbackClass = 'B'
         }
       }
 
+      const resolvedClass = row.abc_class || fallbackClass
+
       return {
         ...row,
-        rank: pageOffset + index + 1,
+        rank: Number(row.rank || pageOffset + index + 1),
+        unit_cost: Number(row.unit_cost ?? 0),
+        total_value: totalValue,
         quantity_moved: qty,
         movement_count: Number(row.movement_count || 0),
-        share_percent: Number(share.toFixed(1)),
-        cumulative_percent: Number(Math.min(cumulative, 100).toFixed(1)),
-        bar_width_percent: qty > 0 ? Math.max(Math.round((qty / maxQuantity) * 100), 4) : 0,
-        abc_class: abcClass,
+        share_percent: Number(row.share_percent ?? fallbackShare.toFixed(1)),
+        cumulative_percent: Number(row.cumulative_percent ?? Math.min(cumulative, 100).toFixed(1)),
+        bar_width_percent: metric > 0 ? Math.max(Math.round((metric / maxMetric) * 100), 4) : 0,
+        abc_class: resolvedClass,
+        control_policy:
+          row.control_policy ||
+          (resolvedClass === 'A'
+            ? 'Control estricto y revisión continua'
+            : resolvedClass === 'B'
+              ? 'Control moderado y revisión periódica'
+              : 'Control simplificado y reposición por lotes'),
       }
     })
   }
 
   /**
-   * Clasificación ABC sobre los ítems de rotación:
-   * - Clase A: hasta el 80% del volumen acumulado de unidades movilizadas (alta rotación)
-   * - Clase B: del 80% al 95% del volumen acumulado (rotación media)
-   * - Clase C: último 5% del volumen o sin movimiento (rotación baja)
+   * Clasificación ABC calculada globalmente en el servidor (Modelo ABC de Pareto).
    */
   const rotationWithAbc = computed(() => {
     const offset =
       (Math.max(1, Number(rotationMeta.value.current_page || 1)) - 1) *
       Number(rotationMeta.value.per_page || 20)
-    return computeAbcRows(rotationItems.value, offset)
+    return computeAbcRows(rotationItems.value, offset, rotationFilters.value.criterion)
   })
 
   const dashboardRotationWithAbc = computed(() =>
-    computeAbcRows(dashboardRotationRaw.value, 0).slice(0, 5),
+    computeAbcRows(dashboardRotationRaw.value, 0, 'value').slice(0, 5),
   )
 
   async function loadCatalogs(force = false) {
@@ -215,6 +234,7 @@ export const useReportesStore = defineStore('reportes', () => {
         ...DEFAULT_META(),
         ...response?.meta,
       }
+      rotationAbcSummary.value = response?.meta?.abc_summary ?? null
       items.value = rotationItems.value
       meta.value = rotationMeta.value
       lastUpdatedAt.value = new Date().toLocaleTimeString('es-PE')
@@ -325,12 +345,14 @@ export const useReportesStore = defineStore('reportes', () => {
       per_page: 15,
     }
     rotationItems.value = []
+    rotationAbcSummary.value = null
     dashboardRotationRaw.value = []
     rotationMeta.value = DEFAULT_META()
     rotationFilters.value = {
       branch_id: '',
       date_from: '',
       date_to: '',
+      criterion: 'value',
       page: 1,
       per_page: 20,
     }
@@ -366,6 +388,7 @@ export const useReportesStore = defineStore('reportes', () => {
     alertsMeta,
     alertFilters,
     rotationItems,
+    rotationAbcSummary,
     rotationMeta,
     rotationFilters,
     rotationWithAbc,
