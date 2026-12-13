@@ -84,4 +84,14 @@ export default [
       roles: ['admin'],
     },
   },
+  {
+    path: '/comunicaciones',
+    name: 'comunicaciones.index',
+    component: () => import('@/views/comunicacion/ComunicacionesView.vue'),
+    meta: {
+      title: 'Comunicación Interna',
+      requiresAuth: true,
+      roles: ['admin', 'almacen', 'ventas'],
+    },
+  },
 ]

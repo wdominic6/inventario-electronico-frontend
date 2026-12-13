@@ -4,6 +4,7 @@ import { authService } from '@/services/auth.service'
 import { useConsultasStore } from '@/stores/consultas.store'
 import { useReportesStore } from '@/stores/reportes.store'
 import { useUsuariosStore } from '@/stores/usuarios.store'
+import { useComunicacionStore } from '@/stores/comunicacion.store'
 
 const unpack = (body) => body?.data ?? body
 
@@ -22,6 +23,7 @@ export const useAuthStore = defineStore('auth', () => {
     useConsultasStore().resetState()
     useReportesStore().resetState()
     useUsuariosStore().resetState()
+    useComunicacionStore().resetState()
   }
 
   async function restore() {

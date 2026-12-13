@@ -12,6 +12,7 @@ import GestionView from '@/views/catalogo/GestionView.vue'
 import AlmacenView from '@/views/movimientos/AlmacenView.vue'
 import MovimientoFormView from '@/views/movimientos/MovimientoFormView.vue'
 import HistorialView from '@/views/movimientos/HistorialView.vue'
+import TransferenciasEstadoView from '@/views/movimientos/TransferenciasEstadoView.vue'
 
 const all = ['admin', 'almacen', 'ventas']
 const warehouse = ['admin', 'almacen']
@@ -110,6 +111,13 @@ export default [
         name: 'historial',
         component: HistorialView,
         meta: { title: 'Historial de Movimientos' },
+        beforeEnter: protect(warehouse),
+      },
+      {
+        path: 'almacen/transferencias-estado',
+        name: 'transferencias-estado',
+        component: TransferenciasEstadoView,
+        meta: { title: 'Transferencias por Estados' },
         beforeEnter: protect(warehouse),
       },
     ],

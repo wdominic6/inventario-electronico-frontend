@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import BaseTable from '@/components/ui/BaseTable.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import EtiquetaProductoModal from '@/components/catalogo/EtiquetaProductoModal.vue'
 import { catalogoService } from '@/services/catalogo.service'
 import { useAuthStore } from '@/stores/auth.store'
 
@@ -30,6 +31,7 @@ const notice = ref('')
 const search = ref('')
 const open = ref(false)
 const editing = ref(null)
+const labelProduct = ref(null)
 const model = ref({})
 const optionSets = ref({})
 
@@ -235,7 +237,11 @@ onMounted(() => {
         :actions="canWrite"
         @edit="begin"
         @remove="remove"
-      />
+      >
+        <template v-if="kind === 'products'" #row-actions="{ row }">
+          <button type="button" class="btn-label" @click="labelProduct = row">Etiqueta</button>
+        </template>
+      </BaseTable>
       <div v-if="serverMeta && serverMeta.last_page > 1" class="server-pager">
         <button
           type="button"
@@ -316,6 +322,11 @@ onMounted(() => {
         </div>
       </form>
     </BaseModal>
+    <EtiquetaProductoModal
+      :open="Boolean(labelProduct)"
+      :product="labelProduct"
+      @close="labelProduct = null"
+    />
   </section>
 </template>
 
@@ -419,5 +430,17 @@ onMounted(() => {
 }
 .success {
   color: #047857;
+}
+.btn-label {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1e293b;
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin-right: 6px;
+  cursor: pointer;
+}
+.btn-label:hover {
+  background: #e2e8f0;
 }
 </style>
