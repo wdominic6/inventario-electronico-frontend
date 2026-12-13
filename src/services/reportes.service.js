@@ -1,5 +1,6 @@
 import api from '@/services/api'
 import { buildQueryString } from '@/services/consultas.service'
+import { downloadAuthenticatedCsv } from '@/utils/exportacion'
 
 export const reportesService = {
   /**
@@ -74,6 +75,26 @@ export const reportesService = {
    */
   async getProductById(productId) {
     return api.get(`/products/${productId}`)
+  },
+
+  async exportInventoryCsv(params = {}) {
+    return downloadAuthenticatedCsv('/reports/export/inventory', params, 'inventario_sucursal.csv')
+  },
+
+  async exportAlertsCsv(params = {}) {
+    return downloadAuthenticatedCsv('/reports/export/alerts', params, 'alertas_stock.csv')
+  },
+
+  async exportKardexCsv(productId, params = {}) {
+    return downloadAuthenticatedCsv(
+      `/reports/export/kardex/${productId}`,
+      params,
+      `kardex_producto_${productId}.csv`,
+    )
+  },
+
+  async exportRotationCsv(params = {}) {
+    return downloadAuthenticatedCsv('/reports/export/rotation', params, 'rotacion_abc.csv')
   },
 }
 

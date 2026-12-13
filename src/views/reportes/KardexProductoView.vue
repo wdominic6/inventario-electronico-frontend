@@ -1,13 +1,17 @@
 <script setup>
-import { onMounted, reactive, watch } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useReportesStore } from '@/stores/reportes.store'
+import reportesService from '@/services/reportes.service'
+import { openPrintableReport } from '@/utils/exportacion'
 import SubnavVentasReportes from '@/components/reportes/SubnavVentasReportes.vue'
 import TablaKardexCronologico from '@/components/reportes/TablaKardexCronologico.vue'
 
 const route = useRoute()
 const router = useRouter()
 const store = useReportesStore()
+const exporting = ref(false)
+const exportError = ref('')
 
 const localFilters = reactive({
   product_id: route.params.productId ? String(route.params.productId) : '',
@@ -72,6 +76,59 @@ function goToAvailability() {
     params: { productId: localFilters.product_id },
   })
 }
+
+async function handleExportCsv() {
+  if (!localFilters.product_id) return
+  exporting.value = true
+  exportError.value = ''
+  try {
+    await reportesService.exportKardexCsv(localFilters.product_id, {
+      branch_id: localFilters.branch_id,
+      date_from: localFilters.date_from,
+      date_to: localFilters.date_to,
+    })
+  } catch (err) {
+    exportError.value = err?.message || 'No se pudo exportar el Kardex a CSV.'
+  } finally {
+    exporting.value = false
+  }
+}
+
+function handlePrintPdf() {
+  if (!localFilters.product_id) return
+  exportError.value = ''
+  const prod = store.kardexProduct
+  const branchName =
+    store.branches.find((b) => String(b.id) === String(localFilters.branch_id))?.name ||
+    'Todas las sucursales'
+
+  openPrintableReport({
+    title: prod ? `Kardex Histórico — [${prod.sku}] ${prod.name}` : 'Kardex Histórico de Producto',
+    subtitle: 'Trazabilidad cronológica de entradas, salidas, ajustes y transferencias.',
+    metaItems: [
+      { label: 'Sucursal', value: branchName },
+      { label: 'Desde', value: localFilters.date_from || 'Inicio' },
+      { label: 'Hasta', value: localFilters.date_to || 'Hoy' },
+    ],
+    columns: [
+      { key: 'created_at', label: 'Fecha / Hora' },
+      { key: 'type', label: 'Movimiento' },
+      { label: 'Sucursal', value: (r) => r.branch?.name || '—' },
+      {
+        label: 'Ubicación',
+        value: (r) =>
+          r.location
+            ? `Est. ${r.location.shelf || '-'} · Niv. ${r.location.level || '-'} · Cas. ${r.location.bin || '-'}`
+            : '—',
+      },
+      { key: 'quantity', label: 'Cant.', align: 'right' },
+      { key: 'previous_stock', label: 'Saldo Ant.', align: 'right' },
+      { key: 'resulting_stock', label: 'Saldo Res.', align: 'right' },
+      { label: 'Responsable', value: (r) => r.user?.name || '—' },
+    ],
+    rows: store.kardexItems,
+  })
+}
 </script>
 
 <template>
@@ -82,6 +139,24 @@ function goToAvailability() {
       :last-updated-at="store.lastUpdatedAt"
     >
       <template #actions>
+        <button
+          v-if="localFilters.product_id"
+          type="button"
+          class="btn-export"
+          :disabled="exporting || store.loadingKardex"
+          @click="handleExportCsv"
+        >
+          {{ exporting ? 'Exportando...' : 'Exportar CSV (Excel)' }}
+        </button>
+        <button
+          v-if="localFilters.product_id"
+          type="button"
+          class="btn-export btn-export-pdf"
+          :disabled="store.loadingKardex || store.kardexItems.length === 0"
+          @click="handlePrintPdf"
+        >
+          Imprimir / PDF
+        </button>
         <button
           v-if="localFilters.product_id"
           type="button"
@@ -147,8 +222,8 @@ function goToAvailability() {
       </div>
     </form>
 
-    <div v-if="store.error" class="alert-error" role="alert">
-      {{ store.error }}
+    <div v-if="store.error || exportError" class="alert-error" role="alert">
+      {{ store.error || exportError }}
     </div>
 
     <section v-if="store.kardexProduct" class="product-banner">
@@ -242,6 +317,23 @@ function goToAvailability() {
   border: 1px solid #bfdbfe;
   border-radius: 0.5rem;
   cursor: pointer;
+}
+
+.btn-export {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #065f46;
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.btn-export-pdf {
+  color: #1e293b;
+  background-color: #ffffff;
+  border-color: #cbd5e1;
 }
 
 .filters-bar {

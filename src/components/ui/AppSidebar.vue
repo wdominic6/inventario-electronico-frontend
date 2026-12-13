@@ -27,6 +27,7 @@ const grupos = [
       { label: 'Categorías', to: '/categorias', roles: todos },
       { label: 'Sucursales', to: '/sucursales', roles: todos },
       { label: 'Ubicaciones', to: '/ubicaciones', roles: todos },
+      { label: 'Proveedores', to: '/proveedores', roles: todos },
     ],
   },
   {

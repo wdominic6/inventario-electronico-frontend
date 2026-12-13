@@ -101,4 +101,23 @@ export const catalogos = {
       { key: 'bin', label: 'Casillero' },
     ],
   },
+  suppliers: {
+    title: 'Proveedores (Directorio Referencial)',
+    fields: [
+      { key: 'name', label: 'Razón social', required: true, maxlength: 150 },
+      { key: 'ruc', label: 'RUC', maxlength: 20 },
+      { key: 'contact_name', label: 'Persona de contacto', maxlength: 100 },
+      { key: 'phone', label: 'Teléfono', maxlength: 20 },
+      { key: 'email', label: 'Correo electrónico', type: 'email', maxlength: 150 },
+      { key: 'address', label: 'Dirección', maxlength: 255 },
+      { key: 'is_active', label: 'Activo', type: 'checkbox' },
+    ],
+    columns: [
+      { key: 'name', label: 'Razón social' },
+      { key: 'ruc', label: 'RUC' },
+      { key: 'contact_name', label: 'Contacto' },
+      { key: 'phone', label: 'Teléfono' },
+      { key: 'is_active', label: 'Estado', format: (r) => (r.is_active ? 'Activo' : 'Inactivo') },
+    ],
+  },
 }

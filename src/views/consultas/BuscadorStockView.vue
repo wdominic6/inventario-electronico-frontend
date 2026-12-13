@@ -1,7 +1,9 @@
 <script setup>
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useConsultasStore } from '@/stores/consultas.store'
+import reportesService from '@/services/reportes.service'
+import { openPrintableReport } from '@/utils/exportacion'
 import SubnavVentasReportes from '@/components/reportes/SubnavVentasReportes.vue'
 import FiltrosTecnicosStock from '@/components/consultas/FiltrosTecnicosStock.vue'
 import SemaforoDisponibilidadBadge from '@/components/consultas/SemaforoDisponibilidadBadge.vue'
@@ -9,15 +11,133 @@ import MatrizDisponibilidadSucursales from '@/components/consultas/MatrizDisponi
 
 const router = useRouter()
 const store = useConsultasStore()
+const scannerCode = ref('')
+const scannerInput = ref(null)
+const scannerNotice = ref('')
+const exporting = ref(false)
+const exportError = ref('')
+
+function handleScannerKeydown(event) {
+  if (event.key === 'F2') {
+    event.preventDefault()
+    scannerInput.value?.focus()
+  }
+}
 
 onMounted(async () => {
+  window.addEventListener('keydown', handleScannerKeydown)
   await store.loadFilterCatalogs()
   await store.fetchStockSearch()
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleScannerKeydown)
   store.stopAutoRefresh()
 })
+
+async function submitBarcodeScan() {
+  const code = scannerCode.value.trim()
+  if (code.length < 2) {
+    scannerNotice.value = 'Ingrese o escanee al menos 2 caracteres del código de barras o SKU.'
+    return
+  }
+
+  scannerNotice.value = ''
+  exportError.value = ''
+  await store.fetchStockSearch({ q: code, page: 1 })
+  scannerCode.value = ''
+
+  const normalized = code.toLowerCase()
+  const matches = store.enrichedItems
+  const exact = matches.find(
+    (item) =>
+      String(item.barcode || '').toLowerCase() === normalized ||
+      String(item.sku || '').toLowerCase() === normalized,
+  )
+
+  if (exact) {
+    await store.selectProductFromList(exact)
+    scannerNotice.value = `Componente detectado por escáner: ${exact.sku} — ${exact.name}`
+  } else if (matches.length === 1) {
+    await store.selectProductFromList(matches[0])
+    scannerNotice.value = `Coincidencia única encontrada: ${matches[0].sku} — ${matches[0].name}`
+  } else if (matches.length === 0) {
+    scannerNotice.value = `No se encontraron componentes con el código "${code}".`
+  } else {
+    scannerNotice.value = `Se encontraron ${matches.length} coincidencias para "${code}".`
+  }
+}
+
+async function handleExportCsv() {
+  exporting.value = true
+  exportError.value = ''
+  try {
+    await reportesService.exportInventoryCsv({
+      q: store.filters.q,
+      category_id: store.filters.category_id,
+      branch_id: store.filters.branch_id,
+      package_type: store.filters.package_type,
+      voltage: store.filters.voltage,
+      only_available: store.filters.only_available,
+    })
+  } catch (err) {
+    exportError.value = err?.message || 'No se pudo exportar el inventario a CSV.'
+  } finally {
+    exporting.value = false
+  }
+}
+
+function handlePrintPdf() {
+  exportError.value = ''
+  const selectedBranch =
+    store.branches.find((b) => String(b.id) === String(store.filters.branch_id))?.name ||
+    'Todas las sucursales'
+
+  openPrintableReport({
+    title: 'Inventario de Componentes Electrónicos por Sucursal',
+    subtitle: 'Listado de existencias físicas y parámetros técnicos en tiempo real.',
+    metaItems: [
+      { label: 'Sucursal', value: selectedBranch },
+      { label: 'Búsqueda', value: store.filters.q || 'Sin filtro de texto' },
+      { label: 'Encapsulado', value: store.filters.package_type || 'Todos' },
+      { label: 'Solo disponibles', value: store.filters.only_available ? 'Sí' : 'No' },
+    ],
+    columns: [
+      { key: 'sku', label: 'SKU' },
+      { key: 'name', label: 'Componente' },
+      { label: 'Categoría', value: (r) => r.category?.name || '—' },
+      {
+        label: 'Especificaciones',
+        value: (r) =>
+          [r.package_type, r.voltage, r.tolerance].filter(Boolean).join(' · ') || 'Estándar',
+      },
+      {
+        label: 'Stock por Sede',
+        value: (r) =>
+          (r.branch_matrix || [])
+            .map((b) => `${b.branch_name}: ${b.total_quantity}`)
+            .join(' | '),
+      },
+      { key: 'total_stock', label: 'Stock Global', align: 'right' },
+    ],
+    rows: store.enrichedItems,
+  })
+}
+
+function coordinateProduct(item) {
+  router.push({
+    path: '/comunicaciones',
+    query: {
+      compose: '1',
+      target_role: 'almacen',
+      category: 'consulta_venta',
+      priority: item.total_stock <= item.min_stock ? 'alta' : 'normal',
+      branch_id: store.filters.branch_id ? String(store.filters.branch_id) : '',
+      product_id: String(item.id),
+      subject: `Coordinación de stock: ${item.sku} — ${item.name}`.slice(0, 150),
+    },
+  })
+}
 
 async function handleSearch(nextFilters) {
   await store.fetchStockSearch(nextFilters)
@@ -63,6 +183,22 @@ function goToKardex(productId) {
       <template #actions>
         <button
           type="button"
+          class="btn-export"
+          :disabled="exporting || store.loading"
+          @click="handleExportCsv"
+        >
+          {{ exporting ? 'Exportando...' : 'Exportar CSV (Excel)' }}
+        </button>
+        <button
+          type="button"
+          class="btn-export btn-export-pdf"
+          :disabled="store.loading || store.enrichedItems.length === 0"
+          @click="handlePrintPdf"
+        >
+          Imprimir / PDF
+        </button>
+        <button
+          type="button"
           class="btn-refresh"
           :disabled="store.loading"
           @click="store.fetchStockSearch()"
@@ -71,6 +207,25 @@ function goToKardex(productId) {
         </button>
       </template>
     </SubnavVentasReportes>
+
+    <form class="scanner-bar" @submit.prevent="submitBarcodeScan">
+      <div class="scanner-info">
+        <strong>Modo Escáner (F2)</strong>
+        <small>Lector USB o ingreso rápido de código de barras / SKU + Enter</small>
+      </div>
+      <div class="scanner-controls">
+        <input
+          ref="scannerInput"
+          v-model="scannerCode"
+          type="search"
+          placeholder="Escanee o escriba SKU / código de barras y presione Enter..."
+          aria-label="Modo escáner de código de barras"
+          autocomplete="off"
+        />
+        <button type="submit" class="btn-scan" :disabled="store.loading">Escanear</button>
+      </div>
+      <p v-if="scannerNotice" class="scanner-notice" role="status">{{ scannerNotice }}</p>
+    </form>
 
     <FiltrosTecnicosStock
       v-model="store.filters"
@@ -83,8 +238,8 @@ function goToKardex(productId) {
       @toggle-auto-refresh="handleToggleAutoRefresh"
     />
 
-    <div v-if="store.error" class="alert-error" role="alert">
-      <strong>Aviso de consulta:</strong> {{ store.error }}
+    <div v-if="store.error || exportError" class="alert-error" role="alert">
+      <strong>Aviso de consulta:</strong> {{ store.error || exportError }}
     </div>
 
     <MatrizDisponibilidadSucursales
@@ -211,6 +366,14 @@ function goToKardex(productId) {
                   >
                     Matriz Sedes
                   </button>
+                  <button
+                    type="button"
+                    class="btn-action btn-action-comm"
+                    title="Coordinar stock o reserva puntual vía Comunicación Interna"
+                    @click="coordinateProduct(item)"
+                  >
+                    Coordinar
+                  </button>
                 </div>
               </td>
             </tr>
@@ -272,6 +435,89 @@ function goToKardex(productId) {
   border: 1px solid #cbd5e1;
   border-radius: 0.5rem;
   cursor: pointer;
+}
+
+.btn-export {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #065f46;
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.btn-export-pdf {
+  color: #1e293b;
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+}
+
+.scanner-bar {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #2563eb;
+  border-radius: 0.75rem;
+  padding: 0.85rem 1.15rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.scanner-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+  color: #0f172a;
+}
+
+.scanner-info small {
+  color: #64748b;
+}
+
+.scanner-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.scanner-controls input {
+  flex: 1 1 280px;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid #93c5fd;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  background: #ffffff;
+}
+
+.btn-scan {
+  padding: 0.55rem 1.05rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: #1d4ed8;
+  color: #ffffff;
+  border: 1px solid #1d4ed8;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.scanner-notice {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #1e40af;
+}
+
+.btn-action-comm {
+  background-color: #eef2ff;
+  color: #3730a3;
+  border-color: #c7d2fe;
+}
+
+.btn-action-comm:hover {
+  background-color: #e0e7ff;
 }
 
 .btn-refresh:hover:not(:disabled) {

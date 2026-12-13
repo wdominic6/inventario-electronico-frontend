@@ -17,7 +17,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['inspect-availability', 'inspect-kardex'])
+const emit = defineEmits(['inspect-availability', 'inspect-kardex', 'coordinate-replenishment'])
 
 const auth = useAuthStore()
 const canViewKardex = computed(() => ['admin', 'almacen'].includes(auth.user?.role))
@@ -118,6 +118,14 @@ function calculateDeficit(current, min) {
                 @click="emit('inspect-kardex', alert)"
               >
                 Kardex
+              </button>
+              <button
+                type="button"
+                class="action-btn action-comm"
+                title="Solicitar reposición o traslado mediante Comunicación Interna"
+                @click="emit('coordinate-replenishment', alert)"
+              >
+                Coordinar
               </button>
             </div>
           </td>
@@ -277,5 +285,15 @@ function calculateDeficit(current, min) {
 
 .action-secondary:hover {
   background-color: #f1f5f9;
+}
+
+.action-comm {
+  background-color: #eef2ff;
+  color: #3730a3;
+  border-color: #c7d2fe;
+}
+
+.action-comm:hover {
+  background-color: #e0e7ff;
 }
 </style>

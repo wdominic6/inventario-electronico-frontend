@@ -55,6 +55,14 @@ const cards = computed(() => [
     accent: 'accent-purple',
   },
   {
+    key: 'stock_health_rate',
+    title: 'Salud del Inventario',
+    value: `${Number(props.summary?.stock_health_rate ?? 100).toFixed(1)}%`,
+    caption: `${Number(props.summary?.critical_stockout_alerts || 0)} quiebres críticos (stock = 0)`,
+    accent:
+      Number(props.summary?.stock_health_rate ?? 100) >= 85 ? 'accent-emerald' : 'accent-amber',
+  },
+  {
     key: 'operational_branches',
     title: 'Sucursales Operativas',
     value: Number(props.summary?.operational_branches || 0).toLocaleString('es-PE'),
