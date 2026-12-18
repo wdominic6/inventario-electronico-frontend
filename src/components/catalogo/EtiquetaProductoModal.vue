@@ -1,4 +1,6 @@
 <script setup>
+import Icono from '@/components/ui/IconoElectroStock.vue'
+
 import { computed, ref, watch } from 'vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -110,7 +112,7 @@ function printLabels() {
 </script>
 
 <template>
-  <BaseModal :open="open" title="Etiqueta de Código de Barras (Code 128)" @close="emit('close')">
+  <BaseModal :open="open" title="Etiqueta de producto · Code 128" @close="emit('close')">
     <div v-if="product" class="label-modal">
       <div class="controls">
         <label>
@@ -144,7 +146,11 @@ function printLabels() {
 
       <div class="modal-actions">
         <BaseButton variant="secondary" @click="emit('close')">Cerrar</BaseButton>
-        <BaseButton @click="printLabels">Imprimir etiqueta{{ copies > 1 ? 's' : '' }}</BaseButton>
+        <BaseButton @click="printLabels"
+          ><Icono name="printer" :size="17" /> Imprimir etiqueta{{
+            copies > 1 ? 's' : ''
+          }}</BaseButton
+        >
       </div>
     </div>
   </BaseModal>

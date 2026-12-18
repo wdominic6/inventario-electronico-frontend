@@ -1,4 +1,6 @@
 <script setup>
+import Marca from '@/components/ui/MarcaElectroStock.vue'
+
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.store'
 
@@ -17,6 +19,8 @@ async function salir() {
 <template>
   <main class="denied">
     <section class="card" role="alert">
+      <div class="err-brand"><Marca /></div>
+      <span class="code">403</span>
       <h1>Acceso denegado</h1>
       <p>
         No tienes permiso para acceder a esta sección<span v-if="auth.user?.role">
@@ -24,63 +28,55 @@ async function salir() {
         >.
       </p>
       <div class="actions">
-        <RouterLink class="primary" to="/">Volver al inicio</RouterLink>
-        <button type="button" class="secondary" @click="salir">Cerrar sesión</button>
+        <RouterLink class="nx-btn solid" to="/">Volver al inicio</RouterLink>
+        <button type="button" class="nx-btn" @click="salir">Cerrar sesión</button>
       </div>
     </section>
   </main>
 </template>
 
 <style scoped>
-.denied {
-  min-height: 100vh;
+main {
   display: grid;
   place-items: center;
-  padding: 24px;
-  background: #f8fafc;
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at top, #214f9e, #0c1c3a);
+  padding: 20px;
 }
 .card {
-  width: 100%;
-  max-width: 460px;
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 32px;
+  background: white;
   text-align: center;
+  border-radius: 22px;
+  width: min(490px, 100%);
+  padding: 36px;
+  box-shadow: 0 26px 80px #06173d47;
+}
+.err-brand {
+  display: flex;
+  justify-content: center;
+  text-align: left;
+}
+.code {
+  display: block;
+  font-size: 70px;
+  color: var(--blue);
+  font-weight: 810;
+  letter-spacing: -0.055em;
+  margin-top: 20px;
 }
 h1 {
-  margin: 0 0 12px;
-  color: #14243a;
+  margin: 0;
   font-size: 24px;
+  letter-spacing: -0.04em;
 }
 p {
-  margin: 0 0 24px;
-  color: #64748b;
-  line-height: 1.5;
+  color: var(--muted);
 }
 .actions {
   display: flex;
+  gap: 10px;
   justify-content: center;
-  gap: 12px;
   flex-wrap: wrap;
-}
-.primary,
-.secondary {
-  padding: 10px 18px;
-  border-radius: 8px;
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-.primary {
-  background: #2563eb;
-  color: #fff;
-  border: 1px solid #2563eb;
-}
-.secondary {
-  background: #fff;
-  color: #334155;
-  border: 1px solid #cbd5e1;
+  margin-top: 24px;
 }
 </style>

@@ -198,7 +198,7 @@ onMounted(() => {
 
     <div class="panel">
       <div class="table-scroll">
-        <table>
+        <table class="stack-table">
           <thead>
             <tr>
               <th>ID</th>
@@ -223,31 +223,31 @@ onMounted(() => {
               </td>
             </tr>
             <tr v-for="row in rows" v-else :key="row.id">
-              <td class="mono">#{{ row.id }}</td>
-              <td>{{ formatDateTime(row.created_at) }}</td>
-              <td>
+              <td data-label="ID" class="mono">#{{ row.id }}</td>
+              <td data-label="Fecha">{{ formatDateTime(row.created_at) }}</td>
+              <td data-label="Tipo">
                 <span class="badge" :class="badgeClass(row)">
                   {{ row.movement_type_name || row.type }}
                 </span>
               </td>
-              <td>
+              <td data-label="Producto">
                 <div class="product-cell">
                   <strong>{{ row.product?.name || row.nombre || '—' }}</strong>
                   <small class="mono">{{ row.product?.sku || row.codigo || '' }}</small>
                 </div>
               </td>
-              <td>{{ row.branch?.name || '—' }}</td>
-              <td>{{ formatLocation(row.location) }}</td>
-              <td class="text-right">
+              <td data-label="Sucursal">{{ row.branch?.name || '—' }}</td>
+              <td data-label="Ubicación">{{ formatLocation(row.location) }}</td>
+              <td data-label="Variación" class="text-right">
                 <strong :class="Number(row.factor ?? 1) < 0 ? 'delta-neg' : 'delta-pos'">
                   {{ signedQuantity(row) }}
                 </strong>
               </td>
-              <td class="text-right">
+              <td data-label="Saldo" class="text-right">
                 {{ row.previous_stock }} &rarr; <strong>{{ row.new_stock }}</strong>
               </td>
-              <td>{{ row.user?.name || '—' }}</td>
-              <td class="text-right">
+              <td data-label="Responsable">{{ row.user?.name || '—' }}</td>
+              <td data-label="Detalle" class="text-right">
                 <button type="button" class="btn-detail" @click="openDetail(row)">Ver</button>
               </td>
             </tr>

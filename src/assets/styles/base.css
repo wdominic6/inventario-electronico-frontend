@@ -1,0 +1,181 @@
+@font-face {
+  font-family: Inter;
+  src: url('../fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --ink: #112243;
+  --muted: #566982;
+  --paper: #fff;
+  --canvas: #f3f6fb;
+  --line: #dfe6f1;
+  --blue: #2655e8;
+  --deep: #173dc4;
+  --pale: #edf3ff;
+  --navy: #0e1b38;
+  --mint: #25deca;
+  --green: #007862;
+  --red: #bb3049;
+  --amber: #9c5304;
+  --shadow: 0 2px 4px #16285705, 0 6px 18px #28498204;
+  --radius: 16px;
+  --control: 10px;
+  --gutter: clamp(20px, 2.5vw, 44px);
+  font:
+    400 16px/1.52 Inter,
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+button,
+a {
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s,
+    transform 0.16s;
+}
+button,
+select,
+summary,
+input[type='checkbox'] {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+:focus-visible {
+  outline: 3px solid #548eff;
+  outline-offset: 3px;
+}
+.nx-icon {
+  flex: none;
+  vertical-align: middle;
+  pointer-events: none;
+}
+.nx-row,
+.nx-btn {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+}
+.nx-btn {
+  justify-content: center;
+  border: 1px solid var(--line);
+  font-weight: 630;
+  font-size: 14px;
+  line-height: 1.3;
+  border-radius: var(--control);
+  min-height: 42px;
+  padding: 10px 16px;
+  text-decoration: none;
+  background: white;
+  color: var(--ink);
+}
+.nx-btn:hover:enabled,
+a.nx-btn:hover {
+  background: var(--pale);
+  border-color: #bcccf8;
+}
+.nx-btn.solid {
+  background: var(--blue);
+  border-color: transparent;
+  color: white;
+  box-shadow: 0 3px 7px #1543c71a;
+}
+.nx-btn.solid:hover:enabled,
+a.nx-btn.solid:hover {
+  background: var(--deep);
+}
+.nx-btn.danger {
+  background: var(--red);
+  color: white;
+}
+.nx-btn.danger:hover:enabled {
+  background: #9d2039;
+}
+.nx-btn.square {
+  min-height: 38px;
+  width: 38px;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.nx-btn.square:hover:enabled,
+a.nx-btn.square:hover {
+  background: var(--pale);
+  color: var(--blue);
+}
+.nx-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.nx-note {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.nx-error {
+  color: #98233a;
+  background: #fff0f3;
+  border: 1px solid #ffd7de;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.nx-dialog {
+  padding: 0;
+  color: var(--ink);
+  border: 0;
+  border-radius: 20px;
+  box-shadow: 0 24px 84px #05143340;
+  max-height: 90dvh;
+  width: min(680px, 94vw);
+  max-width: 94vw;
+}
+.nx-dialog::backdrop {
+  background: #08173488;
+  backdrop-filter: blur(4px);
+}
+body:has(dialog[open], .modal-backdrop) {
+  overflow: hidden;
+}
+@media (max-width: 640px) {
+  :root {
+    --gutter: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

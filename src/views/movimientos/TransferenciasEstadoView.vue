@@ -1,10 +1,14 @@
 <script setup>
+import ConfirmarAccion from '@/components/ui/ConfirmarAccion.vue'
+import Icono from '@/components/ui/IconoElectroStock.vue'
+
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import { catalogoService } from '@/services/catalogo.service'
 import { transferenciasService } from '@/services/transferencias.service'
 
+const confirmar = ref(null)
 const transfers = ref([])
 const meta = ref(null)
 const loading = ref(false)
@@ -206,9 +210,11 @@ async function openDetail(row) {
 
 async function dispatchTransfer(row) {
   if (
-    !window.confirm(
+    !(await confirmar.value.ask(
+      'Despachar transferencia',
       `¿Despachar la transferencia ${row.reference_code}? Se descontará el stock en ${row.source_branch?.name || 'origen'}.`,
-    )
+      'Despachar',
+    ))
   ) {
     return
   }
@@ -227,7 +233,15 @@ async function dispatchTransfer(row) {
 }
 
 async function cancelTransfer(row) {
-  if (!window.confirm(`¿Cancelar la solicitud ${row.reference_code}?`)) return
+  if (
+    !(await confirmar.value.ask(
+      'Cancelar transferencia',
+      `¿Cancelar la solicitud ${row.reference_code}?`,
+      'Cancelar solicitud',
+      true,
+    ))
+  )
+    return
   actionBusyId.value = row.id
   error.value = ''
   notice.value = ''
@@ -298,16 +312,13 @@ onMounted(async () => {
 
 <template>
   <section class="page">
+    <ConfirmarAccion ref="confirmar" />
     <header class="top">
       <div>
-        <h2>Transferencias por Estados (H8)</h2>
-        <p>
-          Gestión trazable de traslados entre sucursales: solicitud (<strong>Pendiente</strong>),
-          despacho con descuento en origen (<strong>En tránsito</strong>) y confirmación en destino
-          (<strong>Recibida</strong>).
-        </p>
+        <h2>Transferencias</h2>
+        <p>Sigue cada traslado desde la solicitud hasta la recepción en destino.</p>
       </div>
-      <BaseButton @click="openCreateModal">+ Nueva solicitud de traslado</BaseButton>
+      <BaseButton @click="openCreateModal"><Icono name="plus" /> Nueva solicitud</BaseButton>
     </header>
 
     <form class="filters-bar" @submit.prevent="fetchTransfers(1)">
@@ -340,7 +351,7 @@ onMounted(async () => {
 
     <div class="panel">
       <div class="table-scroll">
-        <table>
+        <table class="stack-table">
           <thead>
             <tr>
               <th>Código</th>
@@ -355,20 +366,20 @@ onMounted(async () => {
           </thead>
           <tbody>
             <tr v-for="row in transfers" :key="row.id">
-              <td>
+              <td data-label="Código">
                 <strong>{{ row.reference_code }}</strong>
               </td>
-              <td>
+              <td data-label="Estado">
                 <span class="badge" :class="badgeClass(row)">{{ row.workflow_label }}</span>
               </td>
-              <td>
+              <td data-label="Recorrido">
                 {{ row.source_branch?.name || '—' }} &rarr; {{ row.target_branch?.name || '—' }}
               </td>
-              <td>{{ row.items_count ?? row.items?.length ?? 0 }}</td>
-              <td>{{ formatDate(row.requested_at) }}</td>
-              <td>{{ formatDate(row.dispatched_at) }}</td>
-              <td>{{ formatDate(row.received_at) }}</td>
-              <td class="actions-cell">
+              <td data-label="Ítems">{{ row.items_count ?? row.items?.length ?? 0 }}</td>
+              <td data-label="Solicitud">{{ formatDate(row.requested_at) }}</td>
+              <td data-label="Despacho">{{ formatDate(row.dispatched_at) }}</td>
+              <td data-label="Recepción">{{ formatDate(row.received_at) }}</td>
+              <td data-label="Acciones" class="actions-cell">
                 <button type="button" class="btn-sm" @click="openDetail(row)">Detalle</button>
                 <button
                   v-if="row.status === 'Pendiente'"
@@ -511,6 +522,7 @@ onMounted(async () => {
               v-if="createForm.items.length > 1"
               type="button"
               class="btn-sm btn-danger-sm"
+              aria-label="Quitar producto"
               @click="removeLine(idx)"
             >
               ✕
@@ -525,7 +537,7 @@ onMounted(async () => {
             Cancelar
           </BaseButton>
           <BaseButton type="submit" :busy="creating">
-            {{ creating ? 'Registrando...' : 'Crear solicitud Pendiente' }}
+            {{ creating ? 'Registrando...' : 'Crear solicitud' }}
           </BaseButton>
         </div>
       </form>

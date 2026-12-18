@@ -1,4 +1,6 @@
 <script setup>
+import Icono from '@/components/ui/IconoElectroStock.vue'
+
 import { computed, ref, watch } from 'vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -34,7 +36,8 @@ const selectedProducts = computed(() =>
 )
 
 const totalLabels = computed(
-  () => selectedProducts.value.length * Math.min(Math.max(Number(copiesPerProduct.value) || 1, 1), 10),
+  () =>
+    selectedProducts.value.length * Math.min(Math.max(Number(copiesPerProduct.value) || 1, 1), 10),
 )
 
 function toggleAll(checked) {
@@ -72,7 +75,9 @@ function printBatch() {
 
   for (const product of selectedProducts.value) {
     const codeValue =
-      sourceMode.value === 'auto' && product.barcode ? product.barcode : product.sku || product.barcode || ''
+      sourceMode.value === 'auto' && product.barcode
+        ? product.barcode
+        : product.sku || product.barcode || ''
     const svg = generateCode128Svg(codeValue, { height: 54, moduleWidth: 1.6, showText: true })
     const specs = resolveSpecs(product)
 
@@ -127,7 +132,7 @@ function printBatch() {
 </script>
 
 <template>
-  <BaseModal :open="open" title="Imprimir Planilla de Etiquetas Code 128 (Lote)" @close="emit('close')">
+  <BaseModal :open="open" title="Etiquetas en lote · Code 128" @close="emit('close')">
     <div class="batch-modal">
       <div class="controls-row">
         <label>
@@ -152,8 +157,8 @@ function printBatch() {
 
       <div class="selection-bar">
         <span>
-          Seleccionados: <strong>{{ selectedProducts.length }}</strong> de {{ products.length }}
-          (Total a imprimir: <strong>{{ totalLabels }}</strong> etiquetas)
+          Seleccionados: <strong>{{ selectedProducts.length }}</strong> de
+          {{ products.length }} (Total a imprimir: <strong>{{ totalLabels }}</strong> etiquetas)
         </span>
         <div class="selection-btns">
           <button type="button" class="mini-btn" @click="toggleAll(true)">Marcar visibles</button>
@@ -177,8 +182,8 @@ function printBatch() {
 
       <div class="modal-actions">
         <BaseButton variant="secondary" @click="emit('close')">Cerrar</BaseButton>
-        <BaseButton :disabled="totalLabels === 0" @click="printBatch">
-          Imprimir planilla ({{ totalLabels }})
+        <BaseButton :disabled="totalLabels === 0" @click="printBatch"
+          ><Icono name="printer" :size="17" /> Imprimir planilla ({{ totalLabels }})
         </BaseButton>
       </div>
     </div>

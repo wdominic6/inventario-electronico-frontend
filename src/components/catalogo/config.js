@@ -102,7 +102,7 @@ export const catalogos = {
     ],
   },
   suppliers: {
-    title: 'Proveedores (Directorio Referencial)',
+    title: 'Proveedores',
     fields: [
       { key: 'name', label: 'Razón social', required: true, maxlength: 150 },
       { key: 'ruc', label: 'RUC', maxlength: 20 },

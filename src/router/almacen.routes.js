@@ -9,7 +9,6 @@ import SinAccesoView from '@/views/auth/SinAccesoView.vue'
 import NoEncontradoView from '@/views/auth/NoEncontradoView.vue'
 import InicioView from '@/views/catalogo/InicioView.vue'
 import GestionView from '@/views/catalogo/GestionView.vue'
-import AlmacenView from '@/views/movimientos/AlmacenView.vue'
 import MovimientoFormView from '@/views/movimientos/MovimientoFormView.vue'
 import HistorialView from '@/views/movimientos/HistorialView.vue'
 import TransferenciasEstadoView from '@/views/movimientos/TransferenciasEstadoView.vue'
@@ -87,9 +86,8 @@ export default [
       {
         path: 'almacen',
         name: 'almacen',
-        component: AlmacenView,
-        meta: { title: 'Movimientos de Almacén' },
-        beforeEnter: protect(warehouse),
+        // Los enlaces antiguos siguen funcionando. El destino exige el rol de almacén.
+        redirect: { name: 'historial' },
       },
       {
         path: 'almacen/entradas',

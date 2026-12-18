@@ -1,73 +1,71 @@
 <script setup>
-import { onBeforeUnmount, onMounted } from 'vue'
-
-const props = defineProps({
-  open: Boolean,
-  title: String,
-})
-
+import { ref, watch } from 'vue'
+import Icono from '@/components/ui/IconoElectroStock.vue'
+const props = defineProps({ open: Boolean, title: String })
 const emit = defineEmits(['close'])
-
-function onKeydown(event) {
-  if (event.key === 'Escape' && props.open) {
-    emit('close')
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', onKeydown)
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown)
-})
+const box = ref(null)
+watch(
+  [box, () => props.open],
+  ([el, open]) => {
+    if (!el) return
+    if (open && !el.open) {
+      el.showModal()
+      el.scrollTop = 0
+    }
+    if (!open && el.open) el.close()
+  },
+  { flush: 'post' },
+)
 </script>
-
 <template>
-  <div v-if="open" class="backdrop" @click.self="emit('close')">
-    <section role="dialog" aria-modal="true" :aria-label="title" class="modal">
+  <dialog
+    ref="box"
+    class="nx-dialog"
+    :aria-label="title"
+    @click.self="emit('close')"
+    @cancel.prevent="emit('close')"
+  >
+    <div v-if="open" class="inside">
       <header>
         <h3>{{ title }}</h3>
-        <button type="button" aria-label="Cerrar ventana" @click="emit('close')">✕</button>
+        <button
+          class="nx-btn square"
+          type="button"
+          aria-label="Cerrar ventana"
+          @click="emit('close')"
+        >
+          <Icono name="x" />
+        </button>
       </header>
-      <slot />
-    </section>
-  </div>
+      <div class="dialog-space"><slot /></div>
+    </div>
+  </dialog>
 </template>
-
 <style scoped>
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  background: #0f172a99;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-}
-.modal {
-  background: white;
-  border-radius: 14px;
-  max-height: 90vh;
-  overflow-y: auto;
-  width: min(680px, 100%);
-  padding: 22px;
-  box-shadow: 0 20px 55px #0004;
-}
 header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: white;
+  border-bottom: 1px solid var(--line);
+  gap: 10px;
+  padding: 16px 22px;
 }
 h3 {
+  font-size: 19px;
+  letter-spacing: -0.025em;
   margin: 0;
 }
-button {
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  font-size: 20px;
+.dialog-space {
+  padding: 22px;
+}
+@media (max-width: 600px) {
+  header,
+  .dialog-space {
+    padding: 15px;
+  }
 }
 </style>

@@ -1,4 +1,8 @@
 <script setup>
+import EspecificacionesProducto from '@/components/catalogo/EspecificacionesProducto.vue'
+import Icono from '@/components/ui/IconoElectroStock.vue'
+import ConfirmarAccion from '@/components/ui/ConfirmarAccion.vue'
+
 import { ref, computed, onMounted, watch } from 'vue'
 import BaseTable from '@/components/ui/BaseTable.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
@@ -17,6 +21,21 @@ const props = defineProps({
   listParams: { type: Object, default: () => ({}) },
 })
 
+const confirmar = ref(null)
+const singular = {
+  products: 'producto',
+  categories: 'categoría',
+  suppliers: 'proveedor',
+  locations: 'ubicación',
+  branches: 'sucursal',
+}
+const descripcion = {
+  products: 'Busca por nombre, marca, SKU o código de barras.',
+  categories: 'Organiza los productos por familia y prefijo.',
+  suppliers: 'Consulta los datos de contacto de cada proveedor.',
+  locations: 'Identifica el estante, nivel y casillero de cada ubicación.',
+  branches: 'Consulta los datos de cada sede.',
+}
 const auth = useAuthStore()
 const canWrite = computed(() =>
   props.adminOnly ? auth.user?.role === 'admin' : ['admin', 'almacen'].includes(auth.user?.role),
@@ -178,7 +197,13 @@ async function submit() {
 }
 
 async function remove(row) {
-  if (!window.confirm('¿Eliminar este registro?')) return
+  const ok = await confirmar.value.ask(
+    'Eliminar registro',
+    `¿Quieres eliminar «${row.name || row.code || row.id}»? Esta acción no se puede deshacer.`,
+    'Eliminar',
+    true,
+  )
+  if (!ok) return
   error.value = ''
   try {
     await catalogoService.remove(props.kind, row.id)
@@ -206,14 +231,15 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="page">
+  <section class="page catalog">
+    <ConfirmarAccion ref="confirmar" />
     <div class="top">
       <div>
         <h2>{{ title }}</h2>
         <p>
-          Información obtenida de la API del sistema
+          {{ descripcion[kind] }}
           <span v-if="serverMeta?.total !== undefined">
-            · Total: <strong>{{ serverMeta.total }}</strong> registros
+            · <strong>{{ serverMeta.total }}</strong> en total
           </span>
         </p>
       </div>
@@ -224,9 +250,13 @@ onMounted(() => {
           :disabled="filtered.length === 0"
           @click="batchLabelsOpen = true"
         >
-          Imprimir etiquetas (Lote)
+          <Icono name="printer" :size="17" /> Etiquetas en lote
         </BaseButton>
-        <BaseButton v-if="canWrite" @click="begin()">+ Nuevo registro</BaseButton>
+        <BaseButton v-if="canWrite" @click="begin()"
+          ><Icono name="plus" />
+          {{ ['categories', 'locations', 'branches'].includes(kind) ? 'Nueva' : 'Nuevo' }}
+          {{ singular[kind] }}</BaseButton
+        >
       </div>
     </div>
     <p v-if="error && !open" class="error" role="alert">{{ error }}</p>
@@ -236,14 +266,17 @@ onMounted(() => {
         <input
           v-model="search"
           type="search"
-          placeholder="Buscar en los registros"
+          :placeholder="
+            serverMeta?.last_page > 1 ? 'Buscar en este lote…' : 'Buscar en los registros…'
+          "
           aria-label="Buscar"
         />
         <button type="button" :disabled="loading" @click="refresh(serverPage)">
-          {{ loading ? 'Cargando...' : 'Actualizar' }}
+          <Icono name="refresh-cw" :size="16" /> {{ loading ? 'Cargando…' : 'Actualizar' }}
         </button>
       </div>
       <BaseTable
+        :loading="loading"
         :rows="filtered"
         :columns="columns"
         :actions="canWrite"
@@ -251,7 +284,15 @@ onMounted(() => {
         @remove="remove"
       >
         <template v-if="kind === 'products'" #row-actions="{ row }">
-          <button type="button" class="btn-label" @click="labelProduct = row">Etiqueta</button>
+          <button
+            type="button"
+            class="btn-label"
+            aria-label="Etiqueta"
+            title="Etiqueta"
+            @click="labelProduct = row"
+          >
+            <Icono name="barcode" :size="18" />
+          </button>
         </template>
       </BaseTable>
       <div v-if="serverMeta && serverMeta.last_page > 1" class="server-pager">
@@ -277,52 +318,53 @@ onMounted(() => {
     </div>
     <BaseModal
       :open="open"
-      :title="editing ? 'Editar registro' : 'Nuevo registro'"
+      :title="(editing ? 'Editar ' : 'Crear ') + singular[kind]"
       @close="closeModal"
     >
       <form class="form" @submit.prevent="submit">
-        <label v-for="f in fields" :key="f.key">
-          {{ f.label }}
-          <input
-            v-if="!f.type || ['text', 'email', 'password', 'number'].includes(f.type)"
+        <small class="span"><b>*</b> Campos obligatorios</small>
+        <template v-for="f in fields" :key="f.key">
+          <EspecificacionesProducto
+            v-if="f.type === 'json'"
             v-model="model[f.key]"
-            :type="f.type || 'text'"
-            :required="!!f.required && !(editing && f.key === 'password')"
-            :min="f.min"
-            :max="f.max"
-            :step="f.step"
-            :maxlength="f.maxlength"
-            :disabled="saving"
-          />
-          <select
-            v-else-if="f.type === 'select' || f.type === 'select-number'"
-            v-model="model[f.key]"
-            :required="!!f.required"
-            :disabled="saving"
-          >
-            <option value="">Seleccionar</option>
-            <option
-              v-for="opt in f.options || optionSets[f.key] || []"
-              :key="opt.value"
-              :value="opt.value"
+            class="span"
+            :disabled="saving" />
+          <label v-else :class="{ toggle: f.type === 'checkbox' }">
+            <span>{{ f.label }}<b v-if="f.required" aria-hidden="true"> *</b></span>
+            <input
+              v-if="!f.type || ['text', 'email', 'password', 'number'].includes(f.type)"
+              v-model="model[f.key]"
+              :type="f.type || 'text'"
+              :required="!!f.required && !(editing && f.key === 'password')"
+              :min="f.min"
+              :max="f.max"
+              :step="f.step"
+              :maxlength="f.maxlength"
+              :disabled="saving"
+            />
+            <select
+              v-else-if="f.type === 'select' || f.type === 'select-number'"
+              v-model="model[f.key]"
+              :required="!!f.required"
+              :disabled="saving"
             >
-              {{ opt.label }}
-            </option>
-          </select>
-          <textarea
-            v-else-if="f.type === 'json'"
-            v-model="model[f.key]"
-            rows="3"
-            placeholder="{}"
-            :disabled="saving"
-          ></textarea>
-          <input
-            v-else-if="f.type === 'checkbox'"
-            v-model="model[f.key]"
-            type="checkbox"
-            :disabled="saving"
-          />
-        </label>
+              <option value="">Seleccionar</option>
+              <option
+                v-for="opt in f.options || optionSets[f.key] || []"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </option>
+            </select>
+
+            <input
+              v-if="f.type === 'checkbox'"
+              v-model="model[f.key]"
+              type="checkbox"
+              :disabled="saving"
+            /> </label
+        ></template>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <div class="actions">
           <BaseButton variant="secondary" :disabled="saving" @click="closeModal">
@@ -464,5 +506,48 @@ onMounted(() => {
 }
 .btn-label:hover {
   background: #e2e8f0;
+}
+.form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+}
+.form :is(.span, .actions, .error) {
+  grid-column: 1/-1;
+}
+.form .toggle {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: start;
+  align-items: center;
+}
+.form small {
+  font-weight: 450;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.form b {
+  color: var(--red);
+}
+.actions {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.toolbar,
+.server-pager {
+  flex-wrap: wrap;
+}
+.toolbar button {
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .top-actions {
+    width: 100%;
+  }
+  .toolbar input {
+    flex-basis: 100%;
+  }
 }
 </style>

@@ -1,4 +1,6 @@
 <script setup>
+import Icono from '@/components/ui/IconoElectroStock.vue'
+
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { catalogoService } from '@/services/catalogo.service'
@@ -236,7 +238,10 @@ async function submit() {
         const cleanSupplierName = data.value.supplier_name.trim()
         payload.supplier_name = cleanSupplierName
         const matchedSupplier = suppliers.value.find(
-          (s) => String(s.name || '').trim().toLowerCase() === cleanSupplierName.toLowerCase(),
+          (s) =>
+            String(s.name || '')
+              .trim()
+              .toLowerCase() === cleanSupplierName.toLowerCase(),
         )
         if (matchedSupplier) {
           payload.supplier_id = matchedSupplier.id
@@ -266,9 +271,28 @@ async function submit() {
 </script>
 
 <template>
-  <section>
-    <h2>{{ titles[type] }}</h2>
-    <p>Completa los datos obligatorios. Los movimientos actualizan el inventario real.</p>
+  <section class="movement" :class="type">
+    <h2>
+      <Icono
+        :name="
+          type === 'entry'
+            ? 'arrow-down-left'
+            : type === 'exit'
+              ? 'arrow-up-right'
+              : 'arrow-left-right'
+        "
+        :size="27"
+      />{{ titles[type] }}
+    </h2>
+    <p>
+      {{
+        type === 'entry'
+          ? 'Las unidades se sumarán a la sucursal seleccionada.'
+          : type === 'exit'
+            ? 'Las unidades se descontarán de la sucursal seleccionada.'
+            : 'Las unidades se moverán de la sucursal de origen a la de destino.'
+      }}
+    </p>
     <form class="panel" @submit.prevent="submit">
       <div class="grid">
         <label v-if="type !== 'transfer'">
@@ -325,15 +349,15 @@ async function submit() {
         </label>
       </div>
 
-      <h3>Productos del movimiento</h3>
+      <h3>Productos del movimiento · {{ data.items.length }}</h3>
       <div v-if="type !== 'transfer'" class="scanner-box">
         <label class="scanner-label">
-          Modo Escáner Rápido (Código de Barras / SKU)
+          <span><Icono name="scan-barcode" /> Escáner de código de barras o SKU</span>
           <div class="scanner-row">
             <input
               v-model="scanCode"
               type="search"
-              placeholder="Escanee código de barras o escriba SKU y presione Enter..."
+              placeholder="Escanea o escribe un código y pulsa Enter"
               autocomplete="off"
               @keydown.enter.prevent="handleMovementScan"
             />
@@ -398,13 +422,15 @@ async function submit() {
             :disabled="data.items.length === 1"
             @click="removeItem(index)"
           >
-            Quitar línea
+            <Icono name="trash-2" :size="16" /> Quitar
           </button>
         </div>
       </div>
 
       <div>
-        <button type="button" class="subtle" @click="addItem">+ Agregar producto</button>
+        <button type="button" class="subtle" @click="addItem">
+          <Icono name="plus" :size="17" /> Agregar producto
+        </button>
       </div>
 
       <label>
@@ -416,7 +442,9 @@ async function submit() {
       <p v-if="notice" class="success" role="status">{{ notice }}</p>
 
       <div class="actions">
-        <button type="button" class="subtle" @click="router.push('/almacen')">Regresar</button>
+        <button type="button" class="subtle" @click="router.push('/almacen/historial')">
+          Ver historial
+        </button>
         <button type="submit" class="primary" :disabled="busy">
           {{ busy ? 'Guardando...' : 'Registrar movimiento' }}
         </button>
@@ -540,5 +568,41 @@ button:disabled {
   color: #1e40af;
   font-size: 12.5px;
   font-weight: 600;
+}
+.movement h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.movement h2 svg {
+  color: var(--blue);
+}
+.entry h2 svg {
+  color: var(--green);
+}
+.exit h2 svg {
+  color: var(--amber);
+}
+.scanner-label span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--deep);
+}
+.panel h3 {
+  border-top: 1px solid var(--line);
+  padding-top: 17px;
+  font-size: 16px;
+}
+@media (min-width: 1200px) {
+  .item {
+    grid-template-columns: 1.5fr 1.15fr 0.65fr 1fr auto;
+  }
+  .exit .item {
+    grid-template-columns: 1.6fr 1fr 0.6fr auto;
+  }
+  .transfer .item {
+    grid-template-columns: 1.35fr 1fr 1fr 0.7fr auto;
+  }
 }
 </style>
